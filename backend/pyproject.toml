@@ -8,10 +8,19 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "authlib>=1.4.0",
+    "email-validator>=2.2.0",
+    "fastapi>=0.115.0",
+    "itsdangerous>=2.2.0",
+    "migrify>=0.1.2",
     "numpy>=2.5.5",
     "playwright>=1.50.0",
+    "psycopg2-binary>=2.9.10",
+    "pyjwt>=2.10.0",
     "python-dotenv>=1.0.0",
     "sarvamai",
+    "sqlalchemy>=2.0.0",
+    "uvicorn[standard]>=0.34.0",
 ]
 
 [build-system]
