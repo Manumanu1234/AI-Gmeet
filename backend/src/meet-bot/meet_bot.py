@@ -3,6 +3,7 @@ import asyncio
 from playwright.async_api import async_playwright
 
 from ai_module.stt_voice import AiModule
+from ai_module.tts_voice import TtsVoice
 from audio_capture import AudioCapture
 from caption_capture import CaptionCapture
 from chrome_manager import ChromeManager
@@ -17,6 +18,7 @@ from config import (
     MUTE_CAMERA,
     MUTE_MICROPHONE,
     PAGE_LOAD_TIMEOUT_MS,
+    USE_VIRTUAL_MIC,
 )
 from meet_page import (
     CAMERA_OFF_BUTTON,
@@ -33,6 +35,7 @@ class MeetBot:
         self.chrome = ChromeManager(CDP_PORT)
         self.ai = AiModule()
         self.audio = AudioCapture()
+        self.tts = TtsVoice(self.audio.run_cmd)
         self.captions = CaptionCapture()
         self.chrome_process = None
         self.browser = None
@@ -42,6 +45,7 @@ class MeetBot:
         self.router = None
         self.tasks = []
         self.sink_module = None
+        self.mic_modules = []
 
     async def watch_call(self) -> None:
         missed = 0
@@ -67,6 +71,8 @@ class MeetBot:
                 self.ai.create_sarvam_client,
             )
             self.sink_module = await self.audio.setup_sink()
+            if USE_VIRTUAL_MIC:
+                self.mic_modules = await self.tts.setup_virtual_mic()
             self.router = asyncio.create_task(
                 self.audio.route_streams_to_sink()
             )
@@ -173,6 +179,10 @@ class MeetBot:
                     asyncio.create_task(self.audio.capture(self.ai)),
                     asyncio.create_task(self.watch_call()),
                 ]
+                if USE_VIRTUAL_MIC:
+                    self.tasks.append(
+                        asyncio.create_task(self.tts.speak_loop(self.page))
+                    )
 
                 if ENABLE_CAPTIONS:
                     if not await self.meet_page.enable_captions():
@@ -215,6 +225,8 @@ class MeetBot:
                     "unload-module",
                     self.sink_module,
                 )
+            for module_id in reversed(self.mic_modules):
+                await self.audio.run_cmd("pactl", "unload-module", module_id)
             print("Playwright automation stopped.")
             if self.chrome_process is not None:
                 print("Chrome process was left running.")

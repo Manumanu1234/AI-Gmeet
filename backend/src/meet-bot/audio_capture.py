@@ -5,6 +5,7 @@ from ai_module.stt_voice import AiModule
 from config import (
     FRAME_MS,
     MAX_SEGMENT_SECONDS,
+    MIC_SINK,
     MIN_SEGMENT_MS,
     PREROLL_FRAMES,
     SAMPLE_RATE,
@@ -93,10 +94,13 @@ class AudioCapture:
             try:
                 _, sinks, _ = await self.run_cmd("pactl", "list", "short", "sinks")
                 sink_index = None
+                mic_index = None
                 for line in sinks.splitlines():
                     parts = line.split("\t")
                     if len(parts) > 1 and parts[1] == SINK_NAME:
                         sink_index = parts[0]
+                    if len(parts) > 1 and parts[1] == MIC_SINK:
+                        mic_index = parts[0]
 
                 if sink_index is not None:
                     _, inputs, _ = await self.run_cmd(
@@ -107,7 +111,10 @@ class AudioCapture:
                     )
                     for line in inputs.splitlines():
                         parts = line.split("\t")
-                        if len(parts) > 1 and parts[1] != sink_index:
+                        if len(parts) > 1 and parts[1] not in (
+                            sink_index,
+                            mic_index,
+                        ):
                             await self.run_cmd(
                                 "pactl",
                                 "move-sink-input",

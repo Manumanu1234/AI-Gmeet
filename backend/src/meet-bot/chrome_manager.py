@@ -3,7 +3,16 @@ import os
 import shutil
 import urllib.request
 
-from config import CDP_URL, HEADLESS, SINK_NAME, USER_AGENT, USER_DATA_DIR, WINDOW_SIZE
+from config import (
+    CDP_URL,
+    HEADLESS,
+    MIC_SOURCE,
+    SINK_NAME,
+    USE_VIRTUAL_MIC,
+    USER_AGENT,
+    USER_DATA_DIR,
+    WINDOW_SIZE,
+)
 
 
 class ChromeManager:
@@ -60,7 +69,6 @@ class ChromeManager:
             f"--user-agent={USER_AGENT}",
             "--disable-blink-features=AutomationControlled",
             "--use-fake-ui-for-media-stream",
-            "--use-fake-device-for-media-stream",
             "--disable-dev-shm-usage",
             "--disable-gpu",
         ]
@@ -70,11 +78,18 @@ class ChromeManager:
         if HEADLESS:
             chrome_args.append("--headless=new")
 
+        if not USE_VIRTUAL_MIC:
+            chrome_args.append("--use-fake-device-for-media-stream")
+
+        chrome_env = {**os.environ, "PULSE_SINK": SINK_NAME}
+        if USE_VIRTUAL_MIC:
+            chrome_env["PULSE_SOURCE"] = MIC_SOURCE
+
         process = await asyncio.create_subprocess_exec(
             *chrome_args,
             stdout=asyncio.subprocess.DEVNULL,
             stderr=asyncio.subprocess.DEVNULL,
-            env={**os.environ, "PULSE_SINK": SINK_NAME},
+            env=chrome_env,
         )
 
         for _ in range(30):
