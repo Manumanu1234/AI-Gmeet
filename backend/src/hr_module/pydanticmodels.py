@@ -1,0 +1,94 @@
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
+
+
+class JobCreate(BaseModel):
+    title: str = Field(min_length=2, max_length=255)
+    department: str = Field(min_length=2, max_length=255)
+    location: str = Field(min_length=2, max_length=255)
+    employment_type: str = Field(min_length=2, max_length=80)
+    description: str = Field(min_length=10)
+
+
+class JobUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=2, max_length=255)
+    department: str | None = Field(default=None, min_length=2, max_length=255)
+    location: str | None = Field(default=None, min_length=2, max_length=255)
+    employment_type: str | None = Field(default=None, min_length=2, max_length=80)
+    description: str | None = Field(default=None, min_length=10)
+    status: Literal["Open", "Closed"] | None = None
+
+
+class PublicCompanyProfile(BaseModel):
+    company_name: str
+    company_description: str | None = None
+    company_website: str | None = None
+    company_logo_url: str | None = None
+
+
+class JobResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    public_slug: str
+    title: str
+    department: str
+    location: str
+    employment_type: str
+    description: str
+    status: str
+    applicant_count: int = 0
+    created_at: datetime
+    company: PublicCompanyProfile | None = None
+
+
+class ApplicationCreate(BaseModel):
+    full_name: str = Field(min_length=2, max_length=255)
+    email: EmailStr
+    phone: str | None = Field(default=None, max_length=80)
+    experience: str = Field(min_length=2, max_length=255)
+    resume_id: str | None = Field(default=None, max_length=36)
+    resume_name: str | None = Field(default=None, max_length=255)
+    resume_url: str | None = Field(default=None, max_length=2048)
+
+
+class ApplicationResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    job_post_id: int
+    full_name: str
+    email: EmailStr
+    phone: str | None
+    experience: str
+    resume_id: str | None
+    resume_name: str | None
+    resume_url: str | None
+    status: str
+    applied_at: datetime
+
+
+class ApplicationStatusUpdate(BaseModel):
+    status: Literal["New", "Reviewing", "Interview", "Hired", "Rejected"]
+
+
+class CompanyProfileUpdate(BaseModel):
+    company_name: str = Field(min_length=2, max_length=255)
+    company_description: str | None = Field(default=None, max_length=5000)
+    company_website: str | None = Field(default=None, max_length=2048)
+    company_logo_url: str | None = Field(default=None, max_length=2048)
+
+
+class CompanyProfileResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    owner_id: int
+    company_name: str
+    company_description: str | None
+    company_website: str | None
+    company_logo_url: str | None
+    created_at: datetime
+    updated_at: datetime

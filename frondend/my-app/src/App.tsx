@@ -2,12 +2,14 @@ import { useEffect, useState, type FormEvent } from "react"
 import { ArrowRight, AudioLines, Eye, EyeOff, LockKeyhole, Mic2 } from "lucide-react"
 import { Button } from "./components/ui/button"
 import { Dashboard } from "./Dashboard"
+import { JobApplicationPage } from "./JobApplicationPage"
 import "./App.css"
 
 const waveform = [9, 15, 23, 12, 30, 18, 38, 22, 14, 28, 42, 20, 33, 17, 26, 39, 19, 31, 12, 24, 36, 16, 28, 10]
 const API_BASE_URL = (import.meta.env.VITE_API_URL || "http://localhost:8000").replace(/\/$/, "")
 
 function App() {
+  const applicationJobId = new URLSearchParams(window.location.search).get("apply")
   const [showPassword, setShowPassword] = useState(false)
   const [creatingAccount, setCreatingAccount] = useState(false)
   const [notice, setNotice] = useState("")
@@ -69,6 +71,10 @@ function App() {
     }
   }
 
+  if (applicationJobId) {
+    return <JobApplicationPage jobId={applicationJobId} />
+  }
+
   if (authStatus === "checking") {
     return <main className="auth-checking" role="status">Checking sign-in…</main>
   }
@@ -81,35 +87,35 @@ function App() {
     <main className="auth-layout">
       <section className="story-panel" aria-labelledby="story-title">
         <div className="story-inner">
-          <a className="brand" href="#home" aria-label="AI-G-meet home">
+          <a className="brand" href="#home" aria-label="Meetora hiring home">
             <span className="brand-mark"><AudioLines size={19} strokeWidth={2.2} /></span>
-            <span>AI-G-meet</span>
+            <span>Meetora</span>
           </a>
 
           <div className="story-copy">
-            <p className="eyebrow">AI-POWERED, RESUME-LED INTERVIEW PREP</p>
-            <h1 id="story-title">Practice that knows your experience.</h1>
+            <p className="eyebrow">HIRING WORKSPACE FOR GROWING TEAMS</p>
+            <h1 id="story-title">Find the right people, faster.</h1>
             <p className="story-description">
-              AI-G-meet analyzes your resume to create tailored interview questions, transcribes your answers, and gives you focused feedback.
+              Meetora brings job posts, applications, candidate details, and hiring follow-up into one focused workspace.
             </p>
           </div>
 
-          <section className="session-preview" aria-label="Sample AI-G-meet interview">
+          <section className="session-preview" aria-label="Meetora hiring overview">
             <div className="preview-header">
               <div className="preview-label">
                 <span className="live-dot" />
-                <span>MOCK INTERVIEW</span>
+                <span>HIRING PIPELINE</span>
               </div>
-              <span className="preview-time">09:41</span>
+              <span className="preview-time">3 open roles</span>
             </div>
 
             <div className="session-title-row">
               <div>
-                <p className="session-kicker">RESUME-BASED · FRONTEND ENGINEER</p>
-                <h2>Tailored mock interview</h2>
+                <p className="session-kicker">ENGINEERING · REMOTE</p>
+                <h2>Frontend Engineer</h2>
               </div>
-              <div className="participant-stack" aria-label="AI interviewer and you">
-                <span>AI</span><span>YO</span>
+              <div className="participant-stack" aria-label="Candidate avatars">
+                <span>12</span><span>8</span>
               </div>
             </div>
 
@@ -121,28 +127,28 @@ function App() {
 
             <div className="transcript-preview">
               <div className="transcript-line">
-                <span className="speaker-avatar">AI</span>
-                <p><strong>AI interviewer</strong><span>Your resume mentions a checkout redesign. How did you measure its impact?</span></p>
-                <time>09:38</time>
+                <span className="speaker-avatar">AM</span>
+                <p><strong>Ava Morgan</strong><span>Frontend Engineer · 5 years experience</span></p>
+                <time>New</time>
               </div>
               <div className="transcript-line">
-                <span className="speaker-avatar speaker-avatar-light">YO</span>
-                <p><strong>You</strong><span>I compared completion rates before and after launch and shared the results.</span></p>
-                <time>09:40</time>
+                <span className="speaker-avatar speaker-avatar-light">JL</span>
+                <p><strong>Jordan Lee</strong><span>React Developer · Portfolio attached</span></p>
+                <time>Viewed</time>
               </div>
             </div>
 
             <div className="preview-footer">
-              <span><Mic2 size={15} /> Answer recorded</span>
+              <span><Mic2 size={15} /> 12 applications</span>
               <span className="footer-separator" />
-              <span>Feedback ready</span>
+              <span>Application link live</span>
             </div>
           </section>
 
           <div className="story-footer">
-            <span>PRACTICE IN PRIVATE</span>
+            <span>HIRING IN PRIVATE</span>
             <span className="footer-rule" />
-            <span>BUILT FOR BETTER INTERVIEWS</span>
+            <span>BUILT FOR BETTER TEAMS</span>
           </div>
         </div>
       </section>
@@ -165,13 +171,13 @@ function App() {
         <div className="auth-content">
           <div className="mobile-brand" aria-hidden="true">
             <span className="brand-mark"><AudioLines size={18} strokeWidth={2.2} /></span>
-            <span>meetbot</span>
+            <span>Meetora</span>
           </div>
 
           <div className="auth-heading">
-            <p className="eyebrow auth-eyebrow">YOUR MEETING WORKSPACE</p>
-            <h2 id="auth-title">{creatingAccount ? "Create your account" : "Welcome back"}</h2>
-            <p>{creatingAccount ? "Start keeping every conversation in view." : "Sign in to pick up where your team left off."}</p>
+            <p className="eyebrow auth-eyebrow">YOUR HR WORKSPACE</p>
+            <h2 id="auth-title">{creatingAccount ? "Create your hiring workspace" : "Welcome back"}</h2>
+            <p>{creatingAccount ? "Start creating roles and receiving applications." : "Sign in to manage jobs and candidates."}</p>
           </div>
 
           <form className="auth-form" onSubmit={handleSubmit}>
@@ -248,8 +254,8 @@ function App() {
         </div>
 
         <footer className="auth-footer">
-          <span>© 2026 Meetbot</span>
-          <a href="mailto:support@meetbot.app">Need help?</a>
+          <span>© 2026 Meetora</span>
+          <a href="mailto:support@meetora.app">Need help?</a>
         </footer>
       </section>
     </main>

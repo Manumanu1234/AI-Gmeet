@@ -9,11 +9,12 @@ load_dotenv()
 
 from src.auth_module.auth_router import router as auth_router
 from src.auth_module.auth_service import get_secret_key
+from src.hr_module.hr_router import router as hr_router
 
 
 app = FastAPI(
-    title="AI-G-MEET API",
-    description="INTERVIEW AI-G-MEET API",
+    title="Meetora",
+    description="INTERVIEW Meetora API",
     version="0.1.0",
 )
 
@@ -28,7 +29,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PUT"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["Content-Type"],
 )
 app.add_middleware(
@@ -38,6 +39,7 @@ app.add_middleware(
     same_site="lax",
 )
 app.include_router(auth_router)
+app.include_router(hr_router)
 
 
 if __name__ == "__main__":

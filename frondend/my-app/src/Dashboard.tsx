@@ -1,20 +1,18 @@
-import { useState, type ChangeEvent } from "react"
+import { useEffect, useState } from "react"
 import {
-  Activity,
   ArrowRight,
   AudioLines,
-  BarChart3,
-  Captions,
+  BriefcaseBusiness,
+  CalendarDays,
   ChevronRight,
-  Clock3,
-  FileText,
+  Copy,
   LayoutDashboard,
   LogOut,
-  MessagesSquare,
+  MapPin,
   Plus,
   Settings,
-  Sparkles,
-  Upload,
+  Users,
+  X,
 } from "lucide-react"
 import { Button } from "./components/ui/button"
 import {
@@ -25,7 +23,61 @@ import {
   CardTitle,
 } from "./components/ui/card"
 
-type DashboardSection = "Overview" | "Mock interviews" | "Resume profile" | "Feedback" | "Transcripts"
+type DashboardSection = "Overview" | "Job posts" | "Applications" | "Calendar" | "Company profile"
+
+type Applicant = {
+  id: number
+  name: string
+  email: string
+  phone: string
+  experience: string
+  resumeId: string | null
+  resumeName: string
+  resumeUrl: string | null
+  appliedAt: string
+  status: string
+}
+
+type JobPost = {
+  id: number
+  publicSlug: string
+  title: string
+  department: string
+  location: string
+  employmentType: string
+  description: string
+  status: "Open" | "Closed"
+  createdAt: string
+  applicants: Applicant[]
+}
+
+type ApiJob = {
+  id: number
+  public_slug: string
+  title: string
+  department: string
+  location: string
+  employment_type: string
+  description: string
+  status: "Open" | "Closed"
+  applicant_count: number
+  created_at: string
+}
+
+type ApiApplication = {
+  id: number
+  full_name: string
+  email: string
+  phone: string | null
+  experience: string
+  resume_id: string | null
+  resume_name: string | null
+  resume_url: string | null
+  applied_at: string
+  status: string
+}
+
+const API_BASE_URL = (import.meta.env.VITE_API_URL || "http://localhost:8000").replace(/\/$/, "")
 
 type DashboardProps = {
   profileName: string
@@ -34,22 +86,76 @@ type DashboardProps = {
 
 const navigation = [
   { label: "Overview", icon: LayoutDashboard },
-  { label: "Mock interviews", icon: MessagesSquare },
-  { label: "Resume profile", icon: FileText },
-  { label: "Feedback", icon: BarChart3 },
-  { label: "Transcripts", icon: Captions },
+  { label: "Job posts", icon: BriefcaseBusiness },
+  { label: "Applications", icon: Users },
+  { label: "Calendar", icon: CalendarDays },
+  { label: "Company profile", icon: Settings },
 ] as const
 
 export function Dashboard({ profileName, onSignOut }: DashboardProps) {
   const [activeSection, setActiveSection] = useState<DashboardSection>("Overview")
-  const [resumeName, setResumeName] = useState("")
+  const [jobs, setJobs] = useState<JobPost[]>([])
+  const [createJobOpen, setCreateJobOpen] = useState(false)
 
-  function chooseResume(event: ChangeEvent<HTMLInputElement>) {
-    setResumeName(event.currentTarget.files?.[0]?.name ?? "")
+  async function loadJobs() {
+    const response = await fetch(`${API_BASE_URL}/hr/jobs`, { credentials: "include" })
+    if (!response.ok) throw new Error("Could not load job posts")
+    const apiJobs = await response.json() as ApiJob[]
+
+    const loadedJobs = await Promise.all(apiJobs.map(async (job) => {
+      const applicationsResponse = await fetch(`${API_BASE_URL}/hr/jobs/${job.id}/applications`, { credentials: "include" })
+      const apiApplications = applicationsResponse.ok ? await applicationsResponse.json() as ApiApplication[] : []
+      return {
+        id: job.id,
+        publicSlug: job.public_slug,
+        title: job.title,
+        department: job.department,
+        location: job.location,
+        employmentType: job.employment_type,
+        description: job.description,
+        status: job.status,
+        createdAt: job.created_at,
+        applicants: apiApplications.map((application) => ({
+          id: application.id,
+          name: application.full_name,
+          email: application.email,
+          phone: application.phone || "",
+          experience: application.experience,
+          resumeId: application.resume_id,
+          resumeName: application.resume_name || "Resume not attached",
+          resumeUrl: application.resume_url,
+          appliedAt: application.applied_at,
+          status: application.status,
+        })),
+      }
+    }))
+    setJobs(loadedJobs)
   }
 
-  function startInterview() {
-    setActiveSection("Mock interviews")
+  useEffect(() => {
+    void loadJobs()
+  }, [])
+
+  async function saveJobs(nextJobs: JobPost[]) {
+    setJobs(nextJobs)
+  }
+
+  async function createJob(job: Omit<JobPost, "id" | "publicSlug" | "createdAt" | "applicants">) {
+    const response = await fetch(`${API_BASE_URL}/hr/jobs`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: job.title,
+        department: job.department,
+        location: job.location,
+        employment_type: job.employmentType,
+        description: job.description,
+      }),
+    })
+    if (!response.ok) throw new Error("Could not create job post")
+    await loadJobs()
+    setCreateJobOpen(false)
   }
 
   return (
@@ -57,12 +163,12 @@ export function Dashboard({ profileName, onSignOut }: DashboardProps) {
       <aside className="dashboard-sidebar">
         <a className="dashboard-brand" href="#overview" onClick={() => setActiveSection("Overview")}>
           <span className="dashboard-brand-mark"><AudioLines size={18} strokeWidth={2.2} /></span>
-          <span>AI-G-meet</span>
+          <span>Meetora</span>
         </a>
 
         <div className="workspace-switcher">
           <span className="workspace-avatar">{profileName.slice(0, 1).toUpperCase()}</span>
-          <span className="workspace-name"><strong>{profileName}</strong><small>Personal workspace</small></span>
+          <span className="workspace-name"><strong>{profileName}</strong><small>Hiring workspace</small></span>
           <ChevronRight aria-hidden="true" size={15} />
         </div>
 
@@ -83,14 +189,6 @@ export function Dashboard({ profileName, onSignOut }: DashboardProps) {
         </nav>
 
         <div className="sidebar-bottom">
-          <div className="sidebar-plan">
-            <div className="sidebar-plan-icon"><Sparkles size={16} /></div>
-            <div><strong>Make every answer count</strong><span>Your practice space is ready.</span></div>
-          </div>
-          <Button className="dashboard-nav-item" onClick={() => setActiveSection("Overview")} variant="ghost">
-            <Settings aria-hidden="true" size={17} strokeWidth={1.8} />
-            <span>Settings</span>
-          </Button>
           <Button className="dashboard-nav-item signout-item" onClick={onSignOut} variant="ghost">
             <LogOut aria-hidden="true" size={17} strokeWidth={1.8} />
             <span>Sign out</span>
@@ -102,116 +200,83 @@ export function Dashboard({ profileName, onSignOut }: DashboardProps) {
         <header className="dashboard-topbar">
           <div className="dashboard-breadcrumb"><span>Workspace</span><ChevronRight size={14} /><strong>{activeSection}</strong></div>
           <div className="dashboard-topbar-right">
-            <span className="dashboard-topbar-caption">AI INTERVIEW COACH</span>
+            <span className="dashboard-topbar-caption">{profileName}</span>
             <span className="topbar-avatar" aria-label={`Signed in as ${profileName}`}>{profileName.slice(0, 1).toUpperCase()}</span>
           </div>
         </header>
 
         <div className="dashboard-content">
           {activeSection === "Overview" && (
-            <Overview profileName={profileName} resumeName={resumeName} onStartInterview={startInterview} onResume={() => setActiveSection("Resume profile")} />
+            <JobsOverview jobs={jobs} profileName={profileName} onCreateJob={() => setCreateJobOpen(true)} onViewJobs={() => setActiveSection("Job posts")} />
           )}
-          {activeSection === "Mock interviews" && <InterviewSection onStartInterview={() => setActiveSection("Resume profile")} />}
-          {activeSection === "Resume profile" && <ResumeSection resumeName={resumeName} onChooseResume={chooseResume} />}
-          {activeSection === "Feedback" && <EmptySection icon={BarChart3} title="Feedback" description="Your scorecards and coaching notes will appear here after your first mock interview." />}
-          {activeSection === "Transcripts" && <EmptySection icon={Captions} title="Live transcripts" description="Questions, answers, and session transcripts will be collected here as you practice." />}
+          {activeSection === "Job posts" && (
+            <JobPostsSection jobs={jobs} onCreateJob={() => setCreateJobOpen(true)} onSaveJobs={saveJobs} />
+          )}
+          {activeSection === "Applications" && <ApplicationsSection jobs={jobs} />}
+          {activeSection === "Calendar" && <CalendarSection />}
+          {activeSection === "Company profile" && <CompanyProfileSection profileName={profileName} />}
         </div>
       </section>
+      {createJobOpen && <CreateJobModal onClose={() => setCreateJobOpen(false)} onCreate={createJob} />}
     </main>
   )
 }
 
-function Overview({
+function JobsOverview({
+  jobs,
   profileName,
-  resumeName,
-  onStartInterview,
-  onResume,
+  onCreateJob,
+  onViewJobs,
 }: {
+  jobs: JobPost[]
   profileName: string
-  resumeName: string
-  onStartInterview: () => void
-  onResume: () => void
+  onCreateJob: () => void
+  onViewJobs: () => void
 }) {
+  const applicantCount = jobs.reduce((total, job) => total + job.applicants.length, 0)
+  const openJobs = jobs.filter((job) => job.status === "Open").length
+
   return (
     <>
       <div className="dashboard-page-heading">
         <div>
-          <p className="dashboard-eyebrow">YOUR INTERVIEW WORKSPACE</p>
+          <p className="dashboard-eyebrow">HIRING WORKSPACE</p>
           <h1>Good to see you, {profileName.split(" ")[0]}.</h1>
-          <p>Build confidence one thoughtful answer at a time.</p>
+          <p>Manage open roles and review candidates in one place.</p>
         </div>
-        <Button className="dashboard-primary-button" onClick={onStartInterview}>
-          <Plus aria-hidden="true" size={17} /> Start mock interview
+        <Button className="dashboard-primary-button" onClick={onCreateJob}>
+          <Plus aria-hidden="true" size={17} /> Create job post
         </Button>
       </div>
 
-      <section className="dashboard-hero" aria-labelledby="dashboard-hero-title">
-        <div className="dashboard-hero-copy">
-          <span className="hero-kicker"><Sparkles size={14} /> PERSONALIZED PRACTICE</span>
-          <h2 id="dashboard-hero-title">Your next interview, built around you.</h2>
-          <p>Let your resume guide realistic questions, live transcripts, and clear feedback on every answer.</p>
-          <Button className="hero-action" onClick={onStartInterview}>
-            Prepare a session <ArrowRight aria-hidden="true" size={16} />
-          </Button>
-        </div>
-        <div className="hero-visual" aria-hidden="true">
-          <div className="hero-orbit hero-orbit-outer" />
-          <div className="hero-orbit hero-orbit-inner" />
-          <div className="hero-signal"><AudioLines size={34} strokeWidth={1.5} /></div>
-          <span className="hero-signal-dot dot-one" />
-          <span className="hero-signal-dot dot-two" />
-          <span className="hero-signal-dot dot-three" />
-        </div>
-      </section>
-
-      <div className="dashboard-section-heading">
-        <div><h2>Your progress</h2><p>Insights from your practice sessions</p></div>
-        <span className="demo-label">NEW WORKSPACE</span>
+      <div className="dashboard-metrics hr-metrics">
+        <MetricCard icon={BriefcaseBusiness} label="Open positions" value={String(openJobs)} detail="Active job posts" />
+        <MetricCard icon={Users} label="Applications" value={String(applicantCount)} detail="Across all roles" />
+        <MetricCard icon={LayoutDashboard} label="Job posts" value={String(jobs.length)} detail="Published and draft" />
+        <MetricCard icon={BriefcaseBusiness} label="Hiring pipeline" value="0" detail="Candidates in review" />
       </div>
 
-      <div className="dashboard-metrics">
-        <MetricCard icon={MessagesSquare} label="Mock interviews" value="0" detail="Your sessions" />
-        <MetricCard icon={Activity} label="Answers practiced" value="0" detail="Across all sessions" />
-        <MetricCard icon={BarChart3} label="Average score" value="—" detail="Available after practice" />
-        <MetricCard icon={Clock3} label="Practice time" value="0 min" detail="Time well invested" />
-      </div>
-
-      <div className="dashboard-lower-grid">
-        <Card className="dashboard-card activity-card">
-          <CardHeader className="dashboard-card-header">
-            <div><CardTitle>Recent interviews</CardTitle><CardDescription>Your latest practice sessions</CardDescription></div>
-            <span className="card-header-icon"><Clock3 size={16} /></span>
-          </CardHeader>
-          <CardContent>
-            <div className="empty-activity">
-              <div className="empty-activity-icon"><MessagesSquare size={20} /></div>
-              <strong>Your first session starts here</strong>
-              <p>Practice with questions shaped around your experience.</p>
-              <Button className="text-button" onClick={onStartInterview} variant="ghost">
-                Start practicing <ArrowRight size={15} />
-              </Button>
+      <Card className="dashboard-card hr-recent-card">
+        <CardHeader className="dashboard-card-header">
+          <div><CardTitle>Recent job posts</CardTitle><CardDescription>Roles currently in your hiring workspace</CardDescription></div>
+          <Button className="text-button" onClick={onViewJobs} variant="ghost">View all <ArrowRight size={15} /></Button>
+        </CardHeader>
+        <CardContent>
+          {jobs.length === 0 ? (
+            <div className="empty-activity"><strong>No job posts yet</strong><p>Create the first role and share its application link.</p></div>
+          ) : (
+            <div className="recent-job-list">
+              {jobs.slice(0, 3).map((job) => (
+                <div className="recent-job-row" key={job.id}>
+                  <div><strong>{job.title}</strong><span>{job.department} · {job.location}</span></div>
+                  <span className={`job-status ${job.status.toLowerCase()}`}>{job.status}</span>
+                  <span className="recent-applicant-count"><Users size={14} /> {job.applicants.length}</span>
+                </div>
+              ))}
             </div>
-          </CardContent>
-        </Card>
-
-        <Card className="dashboard-card resume-card">
-          <CardHeader className="dashboard-card-header">
-            <div><CardTitle>Resume profile</CardTitle><CardDescription>Personalize your questions</CardDescription></div>
-            <span className="card-header-icon"><FileText size={16} /></span>
-          </CardHeader>
-          <CardContent>
-            <div className="resume-status-row">
-              <span className={`resume-status-dot${resumeName ? " is-ready" : ""}`} />
-              <span>{resumeName ? "Resume selected" : "No resume added yet"}</span>
-            </div>
-            <p className="resume-card-copy">Add your resume to help AI-G-meet tailor interview questions to your experience.</p>
-            {resumeName && <p className="resume-file-name">{resumeName}</p>}
-            <Button className="resume-link" onClick={onResume} variant="outline">
-              {resumeName ? "View resume profile" : "Set up resume profile"} <ChevronRight size={15} />
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
+          )}
+        </CardContent>
+      </Card>
     </>
   )
 }
@@ -222,7 +287,7 @@ function MetricCard({
   value,
   detail,
 }: {
-  icon: typeof Activity
+  icon: typeof LayoutDashboard
   label: string
   value: string
   detail: string
@@ -238,62 +303,348 @@ function MetricCard({
   )
 }
 
-function InterviewSection({ onStartInterview }: { onStartInterview: () => void }) {
+function JobPostsSection({
+  jobs,
+  onCreateJob,
+  onSaveJobs,
+}: {
+  jobs: JobPost[]
+  onCreateJob: () => void
+  onSaveJobs: (jobs: JobPost[]) => void
+}) {
+  const [copiedId, setCopiedId] = useState<number | null>(null)
+
+  async function copyLink(job: JobPost) {
+    const link = `${window.location.origin}${window.location.pathname}?apply=${encodeURIComponent(job.publicSlug)}`
+    await navigator.clipboard?.writeText(link)
+    setCopiedId(job.id)
+    window.setTimeout(() => setCopiedId(null), 1600)
+  }
+
+  async function toggleStatus(jobId: number) {
+    const job = jobs.find((item) => item.id === jobId)
+    if (!job) return
+    const status = job.status === "Open" ? "Closed" : "Open"
+    const response = await fetch(`${API_BASE_URL}/hr/jobs/${jobId}`, {
+      method: "PATCH",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status }),
+    })
+    if (response.ok) {
+      onSaveJobs(jobs.map((item) => item.id === jobId ? { ...item, status } : item))
+    }
+  }
+
   return (
-    <SectionPage eyebrow="PRACTICE ROOM" title="Mock interviews" description="Prepare for the real thing with focused, resume-aware practice.">
-      <Card className="dashboard-card section-empty-card">
-        <CardContent>
-          <div className="section-empty-icon"><MessagesSquare size={22} /></div>
-          <h2>Ready when you are</h2>
-          <p>Your interview history will show here. Add a resume first so your questions can reflect your experience.</p>
-          <Button className="dashboard-primary-button" onClick={onStartInterview}><FileText size={16} /> Set up resume profile</Button>
-        </CardContent>
-      </Card>
+    <SectionPage eyebrow="RECRUITING" title="Job posts" description="Create roles and share a single application link for each position.">
+      <div className="section-heading-action">
+        <span>{jobs.length} {jobs.length === 1 ? "job post" : "job posts"}</span>
+        <Button className="dashboard-primary-button" onClick={onCreateJob}><Plus size={16} /> Create job post</Button>
+      </div>
+      {jobs.length === 0 ? (
+        <Card className="dashboard-card section-empty-card"><CardContent><div className="section-empty-icon"><BriefcaseBusiness size={22} /></div><h2>Create your first job post</h2><p>Add the role details, publish it, and share the public application link.</p><Button className="dashboard-primary-button" onClick={onCreateJob}><Plus size={16} /> Create job post</Button></CardContent></Card>
+      ) : (
+        <div className="job-card-grid">
+          {jobs.map((job) => (
+            <Card className="dashboard-card job-card" key={job.id}>
+              <CardHeader className="job-card-header">
+                <div><span className={`job-status ${job.status.toLowerCase()}`}>{job.status}</span><CardTitle>{job.title}</CardTitle><CardDescription>{job.department}</CardDescription></div>
+                <Button className="icon-text-button" variant="ghost" onClick={() => toggleStatus(job.id)}>{job.status === "Open" ? "Close" : "Reopen"}</Button>
+              </CardHeader>
+              <CardContent>
+                <div className="job-meta"><span><MapPin size={14} /> {job.location}</span><span><BriefcaseBusiness size={14} /> {job.employmentType}</span></div>
+                <p className="job-description">{job.description}</p>
+                <div className="job-card-footer">
+                  <span><Users size={15} /> {job.applicants.length} applicants</span>
+                  <Button className="copy-link-button" variant="outline" onClick={() => void copyLink(job)}><Copy size={14} /> {copiedId === job.id ? "Copied" : "Copy link"}</Button>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
     </SectionPage>
   )
 }
 
-function ResumeSection({
-  resumeName,
-  onChooseResume,
-}: {
-  resumeName: string
-  onChooseResume: (event: ChangeEvent<HTMLInputElement>) => void
-}) {
+function ApplicationsSection({ jobs }: { jobs: JobPost[] }) {
+  const [selectedJobId, setSelectedJobId] = useState<number>(jobs[0]?.id || 0)
+  const [selectedApplicantId, setSelectedApplicantId] = useState<number | null>(null)
+
+  async function downloadResume(applicationId: number, fallbackName: string) {
+    const response = await fetch(`${API_BASE_URL}/hr/applications/${applicationId}/resume`, { credentials: "include" })
+    if (!response.ok) return
+    const blob = await response.blob()
+    const downloadUrl = URL.createObjectURL(blob)
+    const link = document.createElement("a")
+    link.href = downloadUrl
+    link.download = fallbackName
+    link.click()
+    URL.revokeObjectURL(downloadUrl)
+  }
+  const selectedJob = jobs.find((job) => job.id === selectedJobId) || jobs[0]
+  const selectedApplicant = selectedJob?.applicants.find((applicant) => applicant.id === selectedApplicantId)
+
   return (
-    <SectionPage eyebrow="YOUR EXPERIENCE" title="Resume profile" description="Give your AI interviewer the context to ask better questions.">
-      <Card className="dashboard-card resume-setup-card">
-        <CardHeader><CardTitle>Build your interview profile</CardTitle><CardDescription>Choose a resume file to personalize your practice.</CardDescription></CardHeader>
-        <CardContent>
-          <label className="resume-dropzone" htmlFor="resume-file">
-            <span className="upload-icon"><Upload size={19} /></span>
-            <strong>{resumeName || "Choose your resume"}</strong>
-            <span>PDF, DOC, or DOCX</span>
-            <input id="resume-file" type="file" accept=".pdf,.doc,.docx" onChange={onChooseResume} />
-          </label>
-          <p className="local-file-note">File selection is local in this preview; resume upload needs a backend endpoint.</p>
-        </CardContent>
-      </Card>
+    <SectionPage eyebrow="CANDIDATES" title="Applications" description="Review applicants submitted through each public job link.">
+      {jobs.length === 0 ? (
+        <Card className="dashboard-card section-empty-card"><CardContent><div className="section-empty-icon"><Users size={22} /></div><h2>No applications yet</h2><p>Create a job post and share its application link to start receiving candidates.</p></CardContent></Card>
+      ) : (
+        <div className="applications-layout">
+          <Card className="dashboard-card applications-sidebar-card">
+            <CardHeader className="applications-filter-header">
+              <div><CardTitle>Candidate pool</CardTitle><CardDescription>{selectedJob?.applicants.length || 0} applications</CardDescription></div>
+            </CardHeader>
+            <CardContent>
+              <label className="applications-job-label" htmlFor="job-filter">Job post</label>
+              <select id="job-filter" className="applications-job-select" value={selectedJob?.id || ""} onChange={(event) => { setSelectedJobId(Number(event.target.value)); setSelectedApplicantId(null) }}>
+                {jobs.map((job) => <option value={job.id} key={job.id}>{job.title} ({job.applicants.length})</option>)}
+              </select>
+              <div className="applicant-card-list">
+                {selectedJob?.applicants.length ? selectedJob.applicants.map((applicant) => (
+                  <Card
+                    className={`applicant-card${selectedApplicantId === applicant.id ? " is-active" : ""}`}
+                    key={applicant.id}
+                    size="sm"
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setSelectedApplicantId(applicant.id)}
+                    onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") setSelectedApplicantId(applicant.id) }}
+                  >
+                    <CardContent>
+                      <span className="applicant-avatar">{applicant.name.slice(0, 1).toUpperCase()}</span>
+                      <span className="applicant-card-copy"><strong>{applicant.name}</strong><small>{applicant.experience}</small></span>
+                      <ChevronRight aria-hidden="true" size={14} />
+                    </CardContent>
+                  </Card>
+                )) : <Card className="no-applicant-card"><CardContent><Users size={20} /><strong>No applicants for this role</strong><p>Applications submitted through the link appear here.</p></CardContent></Card>}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="dashboard-card applicant-detail-card">
+            {selectedApplicant ? (
+              <>
+                <CardHeader className="applicant-detail-header">
+                  <div className="applicant-profile-heading">
+                    <span className="applicant-avatar large">{selectedApplicant.name.slice(0, 1).toUpperCase()}</span>
+                    <div><CardTitle>{selectedApplicant.name}</CardTitle><CardDescription>{selectedApplicant.experience}</CardDescription></div>
+                  </div>
+                  <span className="applicant-status-badge">{selectedApplicant.status}</span>
+                </CardHeader>
+                <CardContent>
+                  <dl className="applicant-details">
+                    <div className="applicant-detail-field"><dt>Email</dt><dd>{selectedApplicant.email}</dd></div>
+                    <div className="applicant-detail-field"><dt>Phone</dt><dd>{selectedApplicant.phone || "Not provided"}</dd></div>
+                    <div className="applicant-detail-field"><dt>Experience</dt><dd>{selectedApplicant.experience}</dd></div>
+                    <div className="applicant-detail-field"><dt>Applied</dt><dd>{new Date(selectedApplicant.appliedAt).toLocaleString()}</dd></div>
+                    <div className="applicant-detail-field applicant-resume-field"><dt>Resume</dt><dd>{selectedApplicant.resumeId ? <button className="resume-download-link" type="button" onClick={() => void downloadResume(selectedApplicant.id, selectedApplicant.resumeName)}>{selectedApplicant.resumeName}</button> : "Resume not attached"}</dd></div>
+                  </dl>
+                </CardContent>
+              </>
+            ) : (
+              <CardContent><div className="applicant-detail-empty"><Users size={24} /><strong>Select an applicant</strong><p>Candidate contact details and resume information will appear here.</p></div></CardContent>
+            )}
+          </Card>
+        </div>
+      )}
     </SectionPage>
   )
 }
 
-function EmptySection({
-  icon: Icon,
-  title,
-  description,
-}: {
-  icon: typeof Activity
-  title: string
-  description: string
-}) {
+function CalendarSection() {
+  const today = new Date()
+  const [visibleMonth, setVisibleMonth] = useState(new Date(today.getFullYear(), today.getMonth(), 1))
+  const [selectedDate, setSelectedDate] = useState(today)
+  const [events, setEvents] = useState<Array<{ id: number; date: string; time: string; title: string }>>([
+    { id: 1, date: `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`, time: "10:30", title: "Candidate interview" },
+  ])
+  const [eventTitle, setEventTitle] = useState("")
+  const [eventTime, setEventTime] = useState("09:00")
+
+  const dateKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
+  const monthLabel = visibleMonth.toLocaleDateString(undefined, { month: "long", year: "numeric" })
+  const firstDay = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth(), 1).getDay()
+  const daysInMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + 1, 0).getDate()
+  const calendarCells = Array.from({ length: 42 }, (_, index) => {
+    const day = index - firstDay + 1
+    return day > 0 && day <= daysInMonth ? new Date(visibleMonth.getFullYear(), visibleMonth.getMonth(), day) : null
+  })
+  const selectedKey = dateKey(selectedDate)
+  const selectedEvents = events.filter((event) => event.date === selectedKey)
+
+  function changeMonth(offset: number) {
+    setVisibleMonth(new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + offset, 1))
+  }
+
+  function addEvent(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!eventTitle.trim()) return
+    setEvents((current) => [...current, { id: Date.now(), date: selectedKey, time: eventTime, title: eventTitle.trim() }])
+    setEventTitle("")
+  }
+
   return (
-    <SectionPage eyebrow="SESSION INSIGHTS" title={title} description={description}>
-      <Card className="dashboard-card section-empty-card">
-        <CardContent>
-          <div className="section-empty-icon"><Icon size={22} /></div>
-          <h2>Nothing here yet</h2>
-          <p>Complete a mock interview and this space will fill with useful insights.</p>
+    <SectionPage eyebrow="SCHEDULING" title="Calendar" description="Plan interviews and hiring meetings.">
+      <div className="calendar-layout">
+        <Card className="dashboard-card calendar-card">
+          <CardHeader className="calendar-card-header">
+            <div><CardTitle>{monthLabel}</CardTitle><CardDescription>Select a date to schedule or review events</CardDescription></div>
+            <div className="calendar-controls">
+              <Button type="button" variant="outline" onClick={() => changeMonth(-1)} aria-label="Previous month">‹</Button>
+              <Button type="button" variant="outline" onClick={() => setVisibleMonth(new Date(today.getFullYear(), today.getMonth(), 1))}>Today</Button>
+              <Button type="button" variant="outline" onClick={() => changeMonth(1)} aria-label="Next month">›</Button>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="calendar-weekdays" aria-hidden="true">
+              {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => <span key={day}>{day}</span>)}
+            </div>
+            <div className="calendar-grid">
+              {calendarCells.map((date, index) => {
+                if (!date) return <span className="calendar-day is-empty" key={`empty-${index}`} />
+                const key = dateKey(date)
+                const isSelected = key === selectedKey
+                const hasEvents = events.some((event) => event.date === key)
+                const isToday = key === dateKey(today)
+                return (
+                  <button
+                    type="button"
+                    className={`calendar-day${isSelected ? " is-selected" : ""}${isToday ? " is-today" : ""}`}
+                    key={key}
+                    onClick={() => setSelectedDate(date)}
+                  >
+                    <span>{date.getDate()}</span>
+                    {hasEvents && <i aria-label="Scheduled event" />}
+                  </button>
+                )
+              })}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="dashboard-card calendar-agenda-card">
+          <CardHeader className="calendar-agenda-header">
+            <div><CardTitle>{selectedDate.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</CardTitle><CardDescription>{selectedEvents.length} {selectedEvents.length === 1 ? "event" : "events"}</CardDescription></div>
+          </CardHeader>
+          <CardContent>
+            <div className="calendar-event-list">
+              {selectedEvents.length ? selectedEvents.map((event) => (
+                <div className="calendar-event" key={event.id}><time>{event.time}</time><strong>{event.title}</strong></div>
+              )) : <div className="calendar-empty"><CalendarDays size={20} /><strong>No events scheduled</strong><p>Add an interview or meeting for this date.</p></div>}
+            </div>
+            <form className="calendar-event-form" onSubmit={addEvent}>
+              <label>Event name<input value={eventTitle} onChange={(event) => setEventTitle(event.target.value)} placeholder="Candidate interview" required /></label>
+              <label>Time<input value={eventTime} onChange={(event) => setEventTime(event.target.value)} type="time" required /></label>
+              <Button className="dashboard-primary-button" type="submit">Add event</Button>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
+    </SectionPage>
+  )
+}
+
+function CreateJobModal({ onClose, onCreate }: { onClose: () => void; onCreate: (job: Omit<JobPost, "id" | "publicSlug" | "createdAt" | "applicants">) => void }) {
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    onCreate({
+      title: String(form.get("title") || ""),
+      department: String(form.get("department") || ""),
+      location: String(form.get("location") || ""),
+      employmentType: String(form.get("employmentType") || "Full-time"),
+      description: String(form.get("description") || ""),
+      status: "Open",
+    })
+  }
+
+  return (
+    <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+      <section className="create-job-modal" role="dialog" aria-modal="true" aria-labelledby="create-job-title">
+        <div className="modal-header"><div><p className="dashboard-eyebrow">NEW ROLE</p><h2 id="create-job-title">Create job post</h2></div><button className="modal-close" type="button" onClick={onClose} aria-label="Close"><X size={18} /></button></div>
+        <form className="job-form" onSubmit={handleSubmit}>
+          <label>Job title<input name="title" placeholder="e.g. Product Designer" required /></label>
+          <div className="job-form-grid"><label>Department<input name="department" placeholder="e.g. Design" required /></label><label>Location<input name="location" placeholder="e.g. Remote" required /></label></div>
+          <label>Employment type<select name="employmentType"><option>Full-time</option><option>Part-time</option><option>Contract</option><option>Internship</option></select></label>
+          <label>Job description<textarea name="description" placeholder="Describe the role, responsibilities, and requirements" rows={5} required /></label>
+          <div className="modal-actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button className="dashboard-primary-button" type="submit"><Plus size={15} /> Publish job post</Button></div>
+        </form>
+      </section>
+    </div>
+  )
+}
+
+function CompanyProfileSection({ profileName }: { profileName: string }) {
+  const [companyName, setCompanyName] = useState("Meetora Hiring")
+  const [description, setDescription] = useState("")
+  const [website, setWebsite] = useState("")
+  const [logoUrl, setLogoUrl] = useState("")
+  const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    async function loadProfile() {
+      const response = await fetch(`${API_BASE_URL}/hr/company-profile`, { credentials: "include" })
+      if (!response.ok) return
+      const profile = await response.json() as {
+        company_name: string
+        company_description: string | null
+        company_website: string | null
+        company_logo_url: string | null
+      }
+      if (cancelled) return
+      setCompanyName(profile.company_name)
+      setDescription(profile.company_description || "")
+      setWebsite(profile.company_website || "")
+      setLogoUrl(profile.company_logo_url || "")
+    }
+    void loadProfile()
+    return () => { cancelled = true }
+  }, [])
+
+  async function saveProfile(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setSaving(true)
+    setSaved(false)
+    const response = await fetch(`${API_BASE_URL}/hr/company-profile`, {
+      method: "PUT",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        company_name: companyName,
+        company_description: description || null,
+        company_website: website || null,
+        company_logo_url: logoUrl || null,
+      }),
+    })
+    setSaving(false)
+    if (response.ok) setSaved(true)
+  }
+
+  return (
+    <SectionPage eyebrow="ORGANIZATION" title="Company profile" description="Workspace details for candidates and hiring team members.">
+      <Card className="dashboard-card company-profile-card">
+        <CardHeader className="company-profile-header"><CardTitle>Hiring workspace</CardTitle><CardDescription>Public-facing company information</CardDescription></CardHeader>
+        <CardContent className="company-profile-content">
+          <dl className="company-owner-details">
+            <div><dt>Workspace owner</dt><dd>{profileName}</dd></div>
+            <div><dt>Application mode</dt><dd>Public job links</dd></div>
+          </dl>
+          <form className="company-profile-form" onSubmit={saveProfile}>
+            <label>Company name<input value={companyName} onChange={(event) => setCompanyName(event.target.value)} minLength={2} maxLength={255} required /></label>
+            <label>Company description<textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={5000} rows={4} placeholder="Tell candidates about your company" /></label>
+            <div className="company-profile-grid">
+              <label>Website<input value={website} onChange={(event) => setWebsite(event.target.value)} type="url" maxLength={2048} placeholder="https://company.com" /></label>
+              <label>Logo URL<input value={logoUrl} onChange={(event) => setLogoUrl(event.target.value)} type="url" maxLength={2048} placeholder="https://company.com/logo.png" /></label>
+            </div>
+            <div className="company-profile-actions">
+              {saved && <span className="company-save-status">Profile saved</span>}
+              <Button className="dashboard-primary-button" type="submit" disabled={saving}>{saving ? "Saving…" : "Save changes"}</Button>
+            </div>
+          </form>
         </CardContent>
       </Card>
     </SectionPage>

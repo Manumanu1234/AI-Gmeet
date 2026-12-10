@@ -13,3 +13,48 @@ class User(Base):
     google_login = Column(Boolean, nullable=False, default=True)
     name = Column(String(255), nullable=False)
     profile_picture = Column(String(2048), nullable=True)
+
+
+class JobPost(Base):
+    __tablename__ = "job_posts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    public_slug = Column(String(80), unique=True, index=True, nullable=False)
+    owner_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    title = Column(String(255), nullable=False)
+    department = Column(String(255), nullable=False)
+    location = Column(String(255), nullable=False)
+    employment_type = Column(String(80), nullable=False)
+    description = Column(Text, nullable=False)
+    status = Column(String(20), nullable=False, default="Open")
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+
+class JobApplication(Base):
+    __tablename__ = "job_applications"
+
+    id = Column(Integer, primary_key=True, index=True)
+    job_post_id = Column(Integer, ForeignKey("job_posts.id", ondelete="CASCADE"), nullable=False, index=True)
+    full_name = Column(String(255), nullable=False)
+    email = Column(String(320), nullable=False)
+    phone = Column(String(80), nullable=True)
+    experience = Column(String(255), nullable=False)
+    resume_id = Column(String(36), nullable=True, index=True)
+    resume_name = Column(String(255), nullable=True)
+    resume_url = Column(String(2048), nullable=True)
+    status = Column(String(30), nullable=False, default="New")
+    applied_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+class CompanyProfile(Base):
+    __tablename__ = "company_profiles"
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    company_name = Column(String(255), nullable=False)
+    company_description = Column(Text, nullable=True)
+    company_website = Column(String(2048), nullable=True)
+    company_logo_url = Column(String(2048), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
