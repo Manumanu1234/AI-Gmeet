@@ -2,10 +2,8 @@ Features Current Implementation.. plan
 -----------
   --HR_MODULE--
     
-    1.email
+    1.email 
     2.autmatic resume handling
-    3.job post creation
-    4.hiring process
     5.meeting shedule
     etc...
 

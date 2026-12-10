@@ -899,9 +899,9 @@
 .company-profile-card [data-slot="card-header"].company-profile-header { display: grid; min-height: 82px; align-content: center; justify-items: start; padding: 18px 24px; border-bottom: 1px solid #eee; text-align: left; }
 .company-profile-header [data-slot="card-title"],
 .company-profile-header [data-slot="card-description"] { width: 100%; margin: 0; text-align: left; }
-.company-profile-card [data-slot="card-content"].company-profile-content { min-height: 360px; padding: 24px; }
-.company-owner-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0 0 22px; border: 1px solid #e7e7e7; border-radius: 7px; overflow: hidden; }
-.company-owner-details div { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; min-height: 58px; gap: 10px; padding: 12px 16px; }
+.company-profile-card [data-slot="card-content"].company-profile-content { min-height: 360px; padding: 10px 24px 24px; }
+.company-owner-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0 0 18px; border: 1px solid #e7e7e7; border-radius: 7px; overflow: hidden; }
+.company-owner-details div { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; min-height: 38px; gap: 8px; padding: 5px 10px; }
 .company-owner-details div:first-child { border-right: 1px solid #eee; }
 .company-owner-details dt { color: #888; font-size: 9px; }
 .company-owner-details dd { margin: 0; color: #222; font-size: 11px; }
