@@ -14,6 +14,13 @@ import {
   Users,
   X,
 } from "lucide-react"
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  XAxis,
+  YAxis,
+} from "recharts"
 import { Button } from "./components/ui/button"
 import {
   Card,
@@ -22,6 +29,12 @@ import {
   CardHeader,
   CardTitle,
 } from "./components/ui/card"
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from "./components/ui/chart"
 
 type DashboardSection = "Overview" | "Job posts" | "Applications" | "Calendar" | "Company profile"
 
@@ -235,6 +248,20 @@ function JobsOverview({
 }) {
   const applicantCount = jobs.reduce((total, job) => total + job.applicants.length, 0)
   const openJobs = jobs.filter((job) => job.status === "Open").length
+  const applicantTrend = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"].map((month, index) => ({
+    month,
+    applications: index === 5 ? applicantCount : 0,
+  }))
+  const applicationsByRole = jobs.slice(0, 5).map((job) => ({
+    role: job.title,
+    applications: job.applicants.length,
+  }))
+  const maxRoleApplications = Math.max(...applicationsByRole.map(({ applications }) => applications), 0)
+  const roleChartScale = Math.max(4, Math.ceil(maxRoleApplications / 4) * 4)
+  const roleChartTicks = [roleChartScale, roleChartScale * 0.75, roleChartScale * 0.5, roleChartScale * 0.25, 0]
+  const chartConfig = {
+    applications: { label: "Applications", color: "#171717" },
+  } satisfies ChartConfig
 
   return (
     <>
@@ -254,6 +281,64 @@ function JobsOverview({
         <MetricCard icon={Users} label="Applications" value={String(applicantCount)} detail="Across all roles" />
         <MetricCard icon={LayoutDashboard} label="Job posts" value={String(jobs.length)} detail="Published and draft" />
         <MetricCard icon={BriefcaseBusiness} label="Hiring pipeline" value="0" detail="Candidates in review" />
+      </div>
+
+      <div className="overview-analytics-grid">
+        <Card className="dashboard-card overview-chart-card">
+          <CardHeader className="dashboard-card-header">
+            <div><CardTitle>Application activity</CardTitle><CardDescription>Applications received over time</CardDescription></div>
+            <span className="overview-chart-total">{applicantCount} total</span>
+          </CardHeader>
+          <CardContent>
+            <ChartContainer config={chartConfig} className="overview-chart">
+              <AreaChart data={applicantTrend} margin={{ top: 12, right: 4, left: -20, bottom: 0 }}>
+                <CartesianGrid vertical={false} stroke="#ecece9" />
+                <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: "#888", fontSize: 9 }} dy={8} />
+                <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fill: "#888", fontSize: 9 }} />
+                <ChartTooltip cursor={{ stroke: "#b8b8b3", strokeDasharray: "3 3" }} content={<ChartTooltipContent />} />
+                <Area type="monotone" dataKey="applications" name="Applications" stroke="var(--color-applications)" fill="var(--color-applications)" fillOpacity={0.09} strokeWidth={2} activeDot={{ r: 4, fill: "#171717", stroke: "#fff", strokeWidth: 2 }} />
+              </AreaChart>
+            </ChartContainer>
+          </CardContent>
+        </Card>
+
+        <Card className="dashboard-card overview-chart-card">
+          <CardHeader className="dashboard-card-header">
+            <div><CardTitle>Applications by role</CardTitle><CardDescription>Candidate distribution</CardDescription></div>
+          </CardHeader>
+          <CardContent>
+            {applicationsByRole.length ? (
+              <div className="overview-role-chart" role="img" aria-label="Bar chart showing applications by role">
+                <div className="overview-role-axis" aria-hidden="true">
+                  {roleChartTicks.map((tick, index) => <span key={index}>{Number.isInteger(tick) ? tick : tick.toFixed(1)}</span>)}
+                </div>
+                <div className="overview-role-plot">
+                  <div className="overview-role-gridlines" aria-hidden="true">
+                    {roleChartTicks.map((_, index) => <i key={index} />)}
+                  </div>
+                  <div className="overview-role-bars">
+                    {applicationsByRole.map(({ role, applications }) => {
+                      const barHeight = applications ? Math.max(4, (applications / roleChartScale) * 100) : 1
+                      return (
+                        <div className="overview-role-bar-column" key={role} title={`${role}: ${applications} applications`}>
+                          <div className="overview-role-bar-stack">
+                            <span className="overview-role-count">{applications}</span>
+                            <span className="overview-role-bar" style={{ height: `${barHeight}%` }} />
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+                <div className="overview-role-labels" aria-hidden="true">
+                  {applicationsByRole.map(({ role }) => <span key={role} title={role}>{role}</span>)}
+                </div>
+              </div>
+            ) : (
+              <div className="overview-chart-empty"><strong>No application data</strong><p>Create a role to start your analytics.</p></div>
+            )}
+          </CardContent>
+        </Card>
       </div>
 
       <Card className="dashboard-card hr-recent-card">
