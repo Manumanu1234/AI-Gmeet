@@ -835,6 +835,8 @@
 .calendar-event { display: grid; grid-template-columns: 50px minmax(0, 1fr); align-items: center; min-height: 54px; border: 1px solid #e5e5e2; border-radius: 8px; background: #fafaf9; padding: 8px 10px; box-shadow: 0 4px 12px rgba(20, 20, 20, 0.025); }
 .calendar-event time { color: #777; font-size: 9px; font-weight: 700; }
 .calendar-event strong { color: #292929; font-size: 10px; }
+.calendar-event-copy { display: grid; min-width: 0; gap: 5px; }
+.calendar-event-copy a { display: inline-flex; width: fit-content; align-items: center; gap: 4px; color: #666; font-size: 9px; text-decoration: underline; }
 .calendar-empty { display: grid; min-height: 172px; place-items: center; align-content: center; color: #aaa; text-align: center; }
 .calendar-empty svg { padding: 10px; border: 1px solid #e7e7e4; border-radius: 50%; background: #fafaf9; box-sizing: content-box; color: #777; }
 .calendar-empty strong { margin-top: 10px; color: #333; font-size: 11px; }
@@ -881,9 +883,30 @@
 .applicant-resume-field { grid-column: 1 / -1; border-right: 0; border-bottom: 0; }
 .applicant-details dt { margin: 0; color: #888; font-size: 9px; }
 .applicant-details dd { min-width: 0; margin: 0; color: #222; font-size: 11px; overflow-wrap: anywhere; }
+.applicant-schedule-action { display: flex; justify-content: flex-end; margin-top: 16px; }
 .applicant-detail-empty { display: flex; min-height: 370px; flex-direction: column; align-items: center; justify-content: center; color: #888; text-align: center; }
 .applicant-detail-empty strong { margin-top: 11px; color: #333; font-size: 12px; }
 .applicant-detail-empty p { max-width: 280px; margin: 5px 0 0; font-size: 10px; }
+.schedule-modal { width: min(520px, 100%); max-height: calc(100vh - 40px); overflow-y: auto; border: 1px solid #e5e5e2; border-radius: 8px; background: #fff; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.18); }
+.schedule-form { display: grid; gap: 16px; padding: 18px 22px 22px; }
+.schedule-recipient { display: grid; gap: 4px; margin: 0; padding-bottom: 14px; border-bottom: 1px solid #eee; }
+.schedule-recipient strong { color: #222; font-size: 12px; }
+.schedule-recipient span { color: #888; font-size: 10px; }
+.schedule-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.schedule-form label { display: grid; min-width: 0; gap: 7px; color: #555; font-size: 10px; font-weight: 600; }
+.schedule-form input { width: 100%; height: 39px; border: 1px solid #ddd; border-radius: 5px; background: #fff; padding: 0 10px; color: #222; font: inherit; font-size: 11px; outline: none; }
+.schedule-form input:focus { border-color: #888; box-shadow: 0 0 0 3px #efefed; }
+.schedule-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+.schedule-error { margin: 0; color: #9b2828; font-size: 10px; }
+.schedule-success { margin: 9px 0 0; color: #426d46; font-size: 10px; text-align: right; }
+.email-preview-panel { display: grid; gap: 0; padding: 4px 22px 22px; }
+.email-preview-meta { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 10px; padding: 12px 0; border-bottom: 1px solid #eee; font-size: 10px; }
+.email-preview-meta span { color: #888; }
+.email-preview-meta strong { min-width: 0; color: #333; font-weight: 500; overflow-wrap: anywhere; }
+.email-preview-body { padding: 12px 0 4px; color: #444; font-size: 11px; line-height: 1.65; overflow-wrap: anywhere; }
+.email-preview-body p { margin: 0 0 12px; }
+.email-preview-body a { color: #333; }
+.gmail-draft-note { margin: 5px 0 14px; color: #888; font-size: 9px; }
 .modal-backdrop { position: fixed; z-index: 50; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(15, 15, 15, 0.48); }
 .create-job-modal { width: min(560px, 100%); max-height: calc(100vh - 40px); overflow-y: auto; border-radius: 8px; background: #fff; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.18); }
 .modal-header { display: flex; align-items: flex-start; justify-content: space-between; padding: 20px 22px 15px; border-bottom: 1px solid #eee; }

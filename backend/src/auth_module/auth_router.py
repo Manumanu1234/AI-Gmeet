@@ -17,6 +17,7 @@ from pydanticmodels import (
     UserProfile,
 )
 from src.auth_module.auth_service import ACCESS_TOKEN_EXPIRE_MINUTES, AuthService
+from src.auth_module.google_mail import encrypt_refresh_token
 from src.auth_module.user_service import UserService
 from src.db import User
 from src.db.dbengine import get_db
@@ -31,7 +32,7 @@ oauth.register(
     client_id=os.getenv("CLIENT_ID"),
     client_secret=os.getenv("CLIENT_SECRET"),
     server_metadata_url="https://accounts.google.com/.well-known/openid-configuration",
-    client_kwargs={"scope": "openid email profile"},
+    client_kwargs={"scope": "openid email profile https://www.googleapis.com/auth/gmail.send"},
 )
 
 
@@ -56,7 +57,13 @@ async def login(request: Request):
             detail="Google OAuth is not configured. Set CLIENT_ID and CLIENT_SECRET.",
         )
     redirect_uri = request.url_for("auth_callback")
-    return await oauth.google.authorize_redirect(request, redirect_uri)
+    return await oauth.google.authorize_redirect(
+        request,
+        redirect_uri,
+        access_type="offline",
+        prompt="consent",
+        include_granted_scopes="true",
+    )
 
 
 @router.get("/callback", name="auth_callback")
@@ -92,6 +99,7 @@ async def auth_callback(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="A verified Google account is required.")
 
     try:
+        refresh_token = token.get("refresh_token")
         user = UserService(db).save_google_user(
             {
                 "google_id": google_id,
@@ -99,6 +107,7 @@ async def auth_callback(
                 "email_verified": True,
                 "name": name,
                 "profile_picture": user_info.get("picture"),
+                "google_refresh_token": encrypt_refresh_token(refresh_token) if isinstance(refresh_token, str) else None,
             }
         )
     except ValueError as error:

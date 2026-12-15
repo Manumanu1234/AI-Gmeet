@@ -14,6 +14,7 @@ class UserService:
     def save_google_user(self, user_details: dict[str, object]) -> User:
         google_id = str(user_details["google_id"])
         email = str(user_details["email"])
+        refresh_token = user_details.get("google_refresh_token")
         user = self.check_user_google_by_id(google_id)
         if user is None:
             existing_email = self.get_user_by_email(email)
@@ -25,6 +26,7 @@ class UserService:
                 email_verified=bool(user_details["email_verified"]),
                 name=str(user_details["name"]),
                 profile_picture=str(user_details["profile_picture"]) if user_details.get("profile_picture") else None,
+                google_refresh_token=str(refresh_token) if refresh_token else None,
             )
             self.db.add(user)
         else:
@@ -34,6 +36,8 @@ class UserService:
             user.profile_picture = (
                 str(user_details["profile_picture"]) if user_details.get("profile_picture") else None
             )
+            if refresh_token:
+                user.google_refresh_token = str(refresh_token)
         try:
             self.db.commit()
         except IntegrityError:

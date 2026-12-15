@@ -13,6 +13,7 @@ class User(Base):
     google_login = Column(Boolean, nullable=False, default=True)
     name = Column(String(255), nullable=False)
     profile_picture = Column(String(2048), nullable=True)
+    google_refresh_token = Column(Text, nullable=True)
 
 
 class JobPost(Base):
@@ -45,6 +46,21 @@ class JobApplication(Base):
     resume_url = Column(String(2048), nullable=True)
     status = Column(String(30), nullable=False, default="New")
     applied_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class Event(Base):
+    __tablename__ = "events"
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    job_post_id = Column(Integer, ForeignKey("job_posts.id", ondelete="CASCADE"), nullable=False, index=True)
+    application_id = Column(Integer, ForeignKey("job_applications.id", ondelete="CASCADE"), nullable=False, index=True)
+    title = Column(String(255), nullable=False)
+    starts_at = Column(DateTime(timezone=True), nullable=False, index=True)
+    timezone = Column(String(100), nullable=False)
+    meet_link = Column(String(2048), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
 
 class CompanyProfile(Base):
     __tablename__ = "company_profiles"

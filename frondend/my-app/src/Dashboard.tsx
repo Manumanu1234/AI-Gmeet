@@ -6,12 +6,15 @@ import {
   CalendarDays,
   ChevronRight,
   Copy,
+  Mail,
   LayoutDashboard,
   LogOut,
   MapPin,
   Plus,
+  Send,
   Settings,
   Users,
+  Video,
   X,
 } from "lucide-react"
 import {
@@ -89,6 +92,16 @@ type ApiApplication = {
   applied_at: string
   status: string
 }
+
+type ApiEvent = {
+  id: number
+  title: string
+  starts_at: string
+  timezone: string
+  meet_link: string
+}
+
+type CalendarEvent = { id: number; date: string; time: string; title: string; meetLink?: string }
 
 const API_BASE_URL = (import.meta.env.VITE_API_URL || "http://localhost:8000").replace(/\/$/, "")
 
@@ -225,7 +238,7 @@ export function Dashboard({ profileName, onSignOut }: DashboardProps) {
           {activeSection === "Job posts" && (
             <JobPostsSection jobs={jobs} onCreateJob={() => setCreateJobOpen(true)} onSaveJobs={saveJobs} />
           )}
-          {activeSection === "Applications" && <ApplicationsSection jobs={jobs} />}
+          {activeSection === "Applications" && <ApplicationsSection jobs={jobs} profileName={profileName} onInterviewScheduled={loadJobs} />}
           {activeSection === "Calendar" && <CalendarSection />}
           {activeSection === "Company profile" && <CompanyProfileSection profileName={profileName} />}
         </div>
@@ -453,9 +466,17 @@ function JobPostsSection({
   )
 }
 
-function ApplicationsSection({ jobs }: { jobs: JobPost[] }) {
+function ApplicationsSection({ jobs, profileName, onInterviewScheduled }: { jobs: JobPost[]; profileName: string; onInterviewScheduled: () => Promise<void> }) {
   const [selectedJobId, setSelectedJobId] = useState<number>(jobs[0]?.id || 0)
   const [selectedApplicantId, setSelectedApplicantId] = useState<number | null>(null)
+  const [scheduleOpen, setScheduleOpen] = useState(false)
+  const [emailPreview, setEmailPreview] = useState(false)
+  const [interviewDate, setInterviewDate] = useState("")
+  const [interviewTime, setInterviewTime] = useState("10:00")
+  const [meetLink, setMeetLink] = useState("")
+  const [scheduleError, setScheduleError] = useState("")
+  const [scheduleSuccess, setScheduleSuccess] = useState("")
+  const [sendingInvitation, setSendingInvitation] = useState(false)
 
   async function downloadResume(applicationId: number, fallbackName: string) {
     const response = await fetch(`${API_BASE_URL}/hr/applications/${applicationId}/resume`, { credentials: "include" })
@@ -470,6 +491,54 @@ function ApplicationsSection({ jobs }: { jobs: JobPost[] }) {
   }
   const selectedJob = jobs.find((job) => job.id === selectedJobId) || jobs[0]
   const selectedApplicant = selectedJob?.applicants.find((applicant) => applicant.id === selectedApplicantId)
+  const hasScheduledInterview = selectedApplicant?.status === "Accepted"
+  const interviewDateTime = interviewDate && interviewTime
+    ? new Date(`${interviewDate}T${interviewTime}`).toLocaleString(undefined, { dateStyle: "full", timeStyle: "short" })
+    : ""
+
+  function openSchedule() {
+    setInterviewDate("")
+    setInterviewTime("10:00")
+    setMeetLink("")
+    setEmailPreview(false)
+    setScheduleError("")
+    setScheduleSuccess("")
+    setScheduleOpen(true)
+  }
+
+  async function sendInterviewInvitation() {
+    if (!selectedApplicant || !interviewDate || !interviewTime) return
+    setScheduleError("")
+    setSendingInvitation(true)
+    try {
+      const response = await fetch(`${API_BASE_URL}/hr/applications/${selectedApplicant.id}/events`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          starts_at: new Date(`${interviewDate}T${interviewTime}`).toISOString(),
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          meet_link: meetLink,
+        }),
+      })
+      if (!response.ok) {
+        const result = await response.json().catch(() => null) as { detail?: string } | null
+        setScheduleError(result?.detail || "Could not send the interview invitation")
+        return
+      }
+      setScheduleSuccess("Invitation sent and interview added to the calendar.")
+      setScheduleOpen(false)
+      try {
+        await onInterviewScheduled()
+      } catch {
+        setScheduleSuccess("Invitation sent and saved. Refresh the page to update the application status.")
+      }
+    } catch {
+      setScheduleError("Could not reach the server. Check your connection and try again.")
+    } finally {
+      setSendingInvitation(false)
+    }
+  }
 
   return (
     <SectionPage eyebrow="CANDIDATES" title="Applications" description="Review applicants submitted through each public job link.">
@@ -526,12 +595,50 @@ function ApplicationsSection({ jobs }: { jobs: JobPost[] }) {
                     <div className="applicant-detail-field"><dt>Applied</dt><dd>{new Date(selectedApplicant.appliedAt).toLocaleString()}</dd></div>
                     <div className="applicant-detail-field applicant-resume-field"><dt>Resume</dt><dd>{selectedApplicant.resumeId ? <button className="resume-download-link" type="button" onClick={() => void downloadResume(selectedApplicant.id, selectedApplicant.resumeName)}>{selectedApplicant.resumeName}</button> : "Resume not attached"}</dd></div>
                   </dl>
+                  <div className="applicant-schedule-action"><Button className="dashboard-primary-button" type="button" onClick={openSchedule}><CalendarDays size={15} /> {hasScheduledInterview ? "Reschedule & resend" : "Schedule & email"}</Button></div>
+                  {scheduleSuccess && <p className="schedule-success" role="status">{scheduleSuccess}</p>}
                 </CardContent>
               </>
             ) : (
               <CardContent><div className="applicant-detail-empty"><Users size={24} /><strong>Select an applicant</strong><p>Candidate contact details and resume information will appear here.</p></div></CardContent>
             )}
           </Card>
+        </div>
+      )}
+      {scheduleOpen && selectedApplicant && selectedJob && (
+        <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setScheduleOpen(false) }}>
+          <section className="schedule-modal" role="dialog" aria-modal="true" aria-labelledby="schedule-title">
+            <div className="modal-header">
+              <div><p className="dashboard-eyebrow">INTERVIEW</p><h2 id="schedule-title">{emailPreview ? (hasScheduledInterview ? "Review updated invitation" : "Review invitation") : (hasScheduledInterview ? "Reschedule interview" : "Schedule interview")}</h2></div>
+              <button className="modal-close" type="button" onClick={() => setScheduleOpen(false)} aria-label="Close"><X size={18} /></button>
+            </div>
+            {!emailPreview ? (
+              <form className="schedule-form" onSubmit={(event) => { event.preventDefault(); setEmailPreview(true) }}>
+                <p className="schedule-recipient"><strong>{selectedApplicant.name}</strong><span>{selectedApplicant.email}</span></p>
+                <div className="schedule-fields">
+                  <label>Date<input type="date" value={interviewDate} min={new Date().toLocaleDateString("en-CA")} onChange={(event) => setInterviewDate(event.target.value)} required /></label>
+                  <label>Time<input type="time" value={interviewTime} onChange={(event) => setInterviewTime(event.target.value)} required /></label>
+                </div>
+                <label className="schedule-label">Google Meet link<input type="url" value={meetLink} onChange={(event) => setMeetLink(event.target.value)} placeholder="https://meet.google.com/..." required /></label>
+                {scheduleError && <p className="schedule-error" role="alert">{scheduleError}</p>}
+                <div className="schedule-actions"><Button type="button" variant="outline" onClick={() => setScheduleOpen(false)}>Cancel</Button><Button className="dashboard-primary-button" type="submit"><Mail size={15} /> Preview email</Button></div>
+              </form>
+            ) : (
+              <div className="email-preview-panel">
+                <div className="email-preview-meta"><span>To</span><strong>{selectedApplicant.name} &lt;{selectedApplicant.email}&gt;</strong></div>
+                <div className="email-preview-meta"><span>Subject</span><strong>{hasScheduledInterview ? "Updated interview invitation" : "Interview invitation"}: {selectedJob.title}</strong></div>
+                <div className="email-preview-body">
+                  <p>Hi {selectedApplicant.name},</p>
+                  <p>{hasScheduledInterview ? "We would like to update the time for your interview for" : "Thank you for applying for the"} <strong>{selectedJob.title}</strong>{hasScheduledInterview ? "." : " role. We would like to invite you to an interview."}</p>
+                  <p><strong>Date and time:</strong> {interviewDateTime} ({Intl.DateTimeFormat().resolvedOptions().timeZone})<br /><strong>Google Meet:</strong> <a href={meetLink} target="_blank" rel="noreferrer">{meetLink}</a></p>
+                  <p>Please let us know if this time works for you. We look forward to speaking with you.</p>
+                  <p>Best,<br />{profileName}</p>
+                </div>
+                {scheduleError && <p className="schedule-error" role="alert">{scheduleError}</p>}
+                <div className="schedule-actions"><Button type="button" variant="outline" onClick={() => setEmailPreview(false)} disabled={sendingInvitation}>Back</Button><Button className="dashboard-primary-button" type="button" onClick={() => void sendInterviewInvitation()} disabled={sendingInvitation}><Send size={15} /> {sendingInvitation ? "Sending…" : hasScheduledInterview ? "Resend invitation" : "Send invitation"}</Button></div>
+              </div>
+            )}
+          </section>
         </div>
       )}
     </SectionPage>
@@ -542,13 +649,49 @@ function CalendarSection() {
   const today = new Date()
   const [visibleMonth, setVisibleMonth] = useState(new Date(today.getFullYear(), today.getMonth(), 1))
   const [selectedDate, setSelectedDate] = useState(today)
-  const [events, setEvents] = useState<Array<{ id: number; date: string; time: string; title: string }>>([
-    { id: 1, date: `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`, time: "10:30", title: "Candidate interview" },
-  ])
+  const [events, setEvents] = useState<CalendarEvent[]>([])
+  const [eventsLoading, setEventsLoading] = useState(true)
+  const [eventsError, setEventsError] = useState("")
   const [eventTitle, setEventTitle] = useState("")
   const [eventTime, setEventTime] = useState("09:00")
 
   const dateKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
+
+  useEffect(() => {
+    let cancelled = false
+    async function loadEvents() {
+      try {
+        const response = await fetch(`${API_BASE_URL}/hr/events`, { credentials: "include" })
+        if (!response.ok) throw new Error("Could not load calendar events")
+        const apiEvents = await response.json() as ApiEvent[]
+        if (cancelled) return
+        setEvents(apiEvents.map((event) => {
+          const startsAt = new Date(event.starts_at)
+          const dateParts = new Intl.DateTimeFormat("en-CA", {
+            timeZone: event.timezone,
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+          }).formatToParts(startsAt)
+          const datePart = (type: string) => dateParts.find((part) => part.type === type)?.value || ""
+          return {
+            id: event.id,
+            date: `${datePart("year")}-${datePart("month")}-${datePart("day")}`,
+            time: startsAt.toLocaleTimeString(undefined, { timeZone: event.timezone, hour: "2-digit", minute: "2-digit" }),
+            title: event.title,
+            meetLink: event.meet_link,
+          }
+        }))
+      } catch {
+        if (!cancelled) setEventsError("Could not load scheduled interviews.")
+      } finally {
+        if (!cancelled) setEventsLoading(false)
+      }
+    }
+    void loadEvents()
+    return () => { cancelled = true }
+  }, [])
+
   const monthLabel = visibleMonth.toLocaleDateString(undefined, { month: "long", year: "numeric" })
   const firstDay = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth(), 1).getDay()
   const daysInMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + 1, 0).getDate()
@@ -615,8 +758,8 @@ function CalendarSection() {
           </CardHeader>
           <CardContent>
             <div className="calendar-event-list">
-              {selectedEvents.length ? selectedEvents.map((event) => (
-                <div className="calendar-event" key={event.id}><time>{event.time}</time><strong>{event.title}</strong></div>
+              {eventsLoading ? <div className="calendar-empty"><strong>Loading events…</strong></div> : eventsError ? <div className="calendar-empty"><strong>{eventsError}</strong></div> : selectedEvents.length ? selectedEvents.map((event) => (
+                <div className="calendar-event" key={event.id}><time>{event.time}</time><div className="calendar-event-copy"><strong>{event.title}</strong>{event.meetLink && <a href={event.meetLink} target="_blank" rel="noreferrer"><Video size={12} /> Join meeting</a>}</div></div>
               )) : <div className="calendar-empty"><CalendarDays size={20} /><strong>No events scheduled</strong><p>Add an interview or meeting for this date.</p></div>}
             </div>
             <form className="calendar-event-form" onSubmit={addEvent}>

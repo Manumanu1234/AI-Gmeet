@@ -1,28 +1,37 @@
+import logging
 import re
 import shutil
 import uuid
+from datetime import datetime, timezone
+from html import escape
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from fastapi.responses import FileResponse
 from pydantic import EmailStr
 from sqlalchemy import func
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from src.auth_module.auth_service import AuthService
-from src.db import CompanyProfile, JobApplication, JobPost
+from src.auth_module.google_mail import send_gmail_email
+from src.db import CompanyProfile, Event, JobApplication, JobPost
 from src.db.dbengine import get_db
 from src.hr_module.pydanticmodels import (
     ApplicationResponse,
     ApplicationStatusUpdate,
     CompanyProfileResponse,
     CompanyProfileUpdate,
+    EventCreate,
+    EventResponse,
     JobCreate,
     JobResponse,
     JobUpdate,
 )
 
 router = APIRouter(prefix="/hr", tags=["hr"])
+logger = logging.getLogger(__name__)
 
 RESUME_DIRECTORY = Path(__file__).resolve().parent / "resumes"
 RESUME_DIRECTORY.mkdir(parents=True, exist_ok=True)
@@ -218,6 +227,145 @@ def update_application_status(
     db.commit()
     db.refresh(application)
     return application
+
+
+@router.post("/applications/{application_id}/events", response_model=EventResponse, status_code=status.HTTP_201_CREATED)
+def schedule_application_interview(
+    application_id: int,
+    payload: EventCreate,
+    request: Request,
+    db: Session = Depends(get_db),
+    auth_service: AuthService = Depends(AuthService),
+):
+    owner = auth_service.get_current_user(request)
+    result = db.query(JobApplication, JobPost).join(JobPost).filter(
+        JobApplication.id == application_id,
+        JobPost.owner_id == owner.id,
+    ).first()
+    if result is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Application not found")
+    application, job = result
+
+    if payload.starts_at.tzinfo is None or payload.starts_at.utcoffset() is None:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="starts_at must include a timezone")
+    if payload.starts_at <= datetime.now(timezone.utc):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Interview time must be in the future")
+    try:
+        interview_timezone = ZoneInfo(payload.timezone)
+    except ZoneInfoNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Unknown timezone") from exc
+
+    meet_link = str(payload.meet_link)
+    local_starts_at = payload.starts_at.astimezone(interview_timezone)
+    event_title = f"Interview: {application.full_name} - {job.title}"[:255]
+    scheduled_event = db.query(Event).filter(
+        Event.owner_id == owner.id,
+        Event.application_id == application.id,
+    ).order_by(Event.starts_at.desc()).first()
+    sender_name = owner.name
+    subject = f"{'Updated interview invitation' if scheduled_event else 'Interview invitation'}: {job.title}"
+    invitation_text = (
+        f"We would like to update the time for your interview for the {job.title} role."
+        if scheduled_event
+        else f"Thank you for applying for the {job.title} role. We would like to invite you to an interview."
+    )
+    body = (
+        f"Hi {application.full_name},\n\n"
+        f"{invitation_text}\n\n"
+        f"Date and time: {local_starts_at.strftime('%A, %B %d, %Y at %I:%M %p')} ({payload.timezone})\n"
+        f"Google Meet: {meet_link}\n\n"
+        "Please let us know if this time works for you. We look forward to speaking with you.\n\n"
+        f"Best,\n{sender_name}"
+    )
+    email_heading = "Interview rescheduled" if scheduled_event else "You're invited to interview"
+    interview_date = local_starts_at.strftime("%A, %B %d, %Y")
+    interview_time = local_starts_at.strftime("%I:%M %p")
+    html_body = f"""<!doctype html>
+<html lang="en">
+    <body style="margin:0;padding:0;background-color:#f1f3f2;font-family:Arial,Helvetica,sans-serif;color:#202522;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f1f3f2;">
+            <tr>
+                <td align="center" style="padding:36px 16px;">
+                    <table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:600px;">
+                        <tr>
+                            <td style="padding:0 0 18px 4px;">
+                                <span style="display:inline-block;width:28px;height:28px;line-height:28px;text-align:center;border-radius:7px;background-color:#244d3b;color:#ffffff;font-size:15px;font-weight:bold;">M</span>
+                                <span style="padding-left:8px;color:#244d3b;font-size:19px;font-weight:bold;letter-spacing:0.2px;vertical-align:middle;">Meetora</span>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td style="padding:34px 38px 38px;background-color:#ffffff;border:1px solid #e1e6e2;border-radius:10px;">
+                                <p style="margin:0 0 10px;color:#66806f;font-size:11px;font-weight:bold;letter-spacing:1.2px;text-transform:uppercase;">Candidate interview</p>
+                                <h1 style="margin:0 0 20px;color:#202522;font-size:27px;line-height:1.25;font-weight:700;">{email_heading}</h1>
+                                <p style="margin:0 0 14px;color:#303833;font-size:15px;line-height:1.65;">Hi {escape(application.full_name)},</p>
+                                <p style="margin:0 0 24px;color:#58615b;font-size:14px;line-height:1.7;">{escape(invitation_text)}</p>
+                                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 24px;background-color:#f5f8f6;border:1px solid #e5ece7;border-radius:7px;">
+                                    <tr>
+                                        <td style="padding:18px 20px 8px;color:#758078;font-size:11px;font-weight:bold;letter-spacing:0.7px;text-transform:uppercase;">Date</td>
+                                    </tr>
+                                    <tr>
+                                        <td style="padding:0 20px 15px;color:#24352b;font-size:15px;font-weight:bold;">{escape(interview_date)}</td>
+                                    </tr>
+                                    <tr>
+                                        <td style="padding:0 20px 6px;color:#758078;font-size:11px;font-weight:bold;letter-spacing:0.7px;text-transform:uppercase;">Time</td>
+                                    </tr>
+                                    <tr>
+                                        <td style="padding:0 20px 18px;color:#24352b;font-size:14px;">{escape(interview_time)} <span style="color:#758078;">({escape(payload.timezone)})</span></td>
+                                    </tr>
+                                </table>
+                                <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 24px;">
+                                    <tr>
+                                        <td align="center" style="border-radius:6px;background-color:#244d3b;">
+                                            <a href="{escape(meet_link, quote=True)}" style="display:inline-block;padding:13px 22px;border:1px solid #244d3b;border-radius:6px;color:#ffffff;font-size:14px;font-weight:bold;text-decoration:none;">Join Google Meet</a>
+                                        </td>
+                                    </tr>
+                                </table>
+                                <p style="margin:0 0 20px;color:#58615b;font-size:13px;line-height:1.7;">Please let us know if this time works for you. We look forward to speaking with you.</p>
+                                <p style="margin:0;color:#303833;font-size:13px;line-height:1.7;">Best,<br><strong>{escape(sender_name)}</strong></p>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td align="center" style="padding:19px 10px 0;color:#818a84;font-size:11px;line-height:1.6;">Meetora <span style="color:#b4bcb6;">|</span> Thoughtful conversations. Better teams.</td>
+                        </tr>
+                    </table>
+                </td>
+            </tr>
+        </table>
+    </body>
+</html>"""
+    send_gmail_email(owner.google_refresh_token, owner.email, str(application.email), subject, body, html_body)
+
+    event = scheduled_event or Event(
+        owner_id=owner.id,
+        job_post_id=job.id,
+        application_id=application.id,
+        title=event_title,
+    )
+    event.job_post_id = job.id
+    event.title = event_title
+    event.starts_at = payload.starts_at.astimezone(timezone.utc)
+    event.timezone = payload.timezone
+    event.meet_link = meet_link
+    application.status = "Accepted"
+    db.add(event)
+    try:
+        db.commit()
+        db.refresh(event)
+    except SQLAlchemyError as exc:
+        db.rollback()
+        logger.exception("Could not store scheduled interview")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Email sent, but the interview could not be saved") from exc
+    return event
+
+
+@router.get("/events", response_model=list[EventResponse])
+def list_events(
+    request: Request,
+    db: Session = Depends(get_db),
+    auth_service: AuthService = Depends(AuthService),
+):
+    owner = auth_service.get_current_user(request)
+    return db.query(Event).filter(Event.owner_id == owner.id).order_by(Event.starts_at.asc()).all()
 
 
 @router.get("/applications/{application_id}/resume")

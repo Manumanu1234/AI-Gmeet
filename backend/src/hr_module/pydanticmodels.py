@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import AnyHttpUrl, BaseModel, ConfigDict, EmailStr, Field
 
 
 class JobCreate(BaseModel):
@@ -71,7 +71,27 @@ class ApplicationResponse(BaseModel):
 
 
 class ApplicationStatusUpdate(BaseModel):
-    status: Literal["New", "Reviewing", "Interview", "Hired", "Rejected"]
+    status: Literal["New", "Reviewing", "Interview", "Accepted", "Hired", "Rejected"]
+
+
+class EventCreate(BaseModel):
+    starts_at: datetime
+    timezone: str = Field(min_length=1, max_length=100)
+    meet_link: AnyHttpUrl = Field(max_length=2048)
+
+
+class EventResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    owner_id: int
+    job_post_id: int
+    application_id: int
+    title: str
+    starts_at: datetime
+    timezone: str
+    meet_link: AnyHttpUrl
+    created_at: datetime
 
 
 class CompanyProfileUpdate(BaseModel):
