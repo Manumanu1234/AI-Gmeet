@@ -8,6 +8,7 @@ from starlette.middleware.sessions import SessionMiddleware
 load_dotenv()
 
 from src.auth_module.auth_router import router as auth_router
+from src.ai_module.ai_router import router as ai_router
 from src.auth_module.auth_service import get_secret_key
 from src.hr_module.hr_router import router as hr_router
 
@@ -40,7 +41,7 @@ app.add_middleware(
 )
 app.include_router(auth_router)
 app.include_router(hr_router)
-
+app.include_router(ai_router)
 
 if __name__ == "__main__":
     import uvicorn
