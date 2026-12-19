@@ -349,7 +349,7 @@ def schedule_application_interview(
     event.starts_at = payload.starts_at.astimezone(timezone.utc)
     event.timezone = payload.timezone
     event.meet_link = meet_link
-    application.status = "Accepted"
+    application.status = "Shortlisted"
     db.add(event)
     try:
         db.commit()

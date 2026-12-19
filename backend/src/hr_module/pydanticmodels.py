@@ -78,7 +78,7 @@ class ApplicationResponse(BaseModel):
 
 
 class ApplicationStatusUpdate(BaseModel):
-    status: Literal["New", "Reviewing", "Interview", "Accepted", "Hired", "Rejected"]
+    status: Literal["New", "Reviewing", "Interview", "Shortlisted", "Accepted", "Hired", "Rejected"]
 
 
 class EventCreate(BaseModel):

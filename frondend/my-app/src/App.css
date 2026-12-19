@@ -947,6 +947,43 @@
 .applicant-detail-empty { display: flex; min-height: 370px; flex-direction: column; align-items: center; justify-content: center; color: #888; text-align: center; }
 .applicant-detail-empty strong { margin-top: 11px; color: #333; font-size: 12px; }
 .applicant-detail-empty p { max-width: 280px; margin: 5px 0 0; font-size: 10px; }
+.shortlisted-layout { display: grid; width: 100%; grid-template-columns: minmax(280px, 0.75fr) minmax(0, 1.25fr); gap: 14px; min-height: calc(100vh - 245px); }
+.shortlisted-list-card, .shortlisted-review-card { width: 100%; height: 100%; }
+.shortlisted-candidate-list { display: grid; gap: 7px; }
+.shortlisted-candidate { display: grid; width: 100%; min-width: 0; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 11px; border: 1px solid #e6e6e6; border-radius: 6px; background: #fff; padding: 10px; color: #222; text-align: left; cursor: pointer; }
+.shortlisted-candidate:hover, .shortlisted-candidate.is-active { border-color: #999; background: #f7f7f7; }
+.shortlisted-candidate-copy { display: grid; min-width: 0; gap: 4px; }
+.shortlisted-candidate-copy strong, .shortlisted-candidate-copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shortlisted-candidate-copy strong { font-size: 10px; }
+.shortlisted-candidate-copy small { color: #888; font-size: 9px; }
+.shortlisted-match-score { color: #555; font-size: 9px; font-variant-numeric: tabular-nums; }
+.shortlisted-review-card [data-slot="card-content"] { flex: 1; }
+.shortlisted-review-content { display: grid; align-content: start; gap: 14px; }
+.shortlisted-candidate-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); margin: 0; border: 1px solid #e7e7e7; border-radius: 6px; }
+.shortlisted-candidate-facts > div { display: grid; min-width: 0; gap: 5px; padding: 10px 12px; border-right: 1px solid #eee; }
+.shortlisted-candidate-facts > div:last-child { border-right: 0; }
+.shortlisted-candidate-facts dt { color: #888; font-size: 9px; }
+.shortlisted-candidate-facts dd { margin: 0; color: #222; font-size: 10px; overflow-wrap: anywhere; }
+.shortlisted-ai-review, .shortlisted-overall-review { border: 1px solid #e5e5e5; border-radius: 6px; padding: 0 13px; }
+.shortlisted-ai-review > summary { display: grid; min-height: 44px; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
+.shortlisted-ai-review > summary::-webkit-details-marker { display: none; }
+.shortlisted-ai-review > summary strong, .shortlisted-overall-review > summary strong { color: #222; font-size: 11px; }
+.shortlisted-ai-review > summary span { color: #555; font-size: 9px; }
+.shortlisted-ai-review > summary svg { color: #555; transition: transform 150ms ease; }
+.shortlisted-ai-review[open] > summary svg { transform: rotate(180deg); }
+.shortlisted-overall-review > summary { display: grid; min-height: 44px; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
+.shortlisted-overall-review > summary::-webkit-details-marker { display: none; }
+.shortlisted-overall-review > summary svg { color: #555; transition: transform 150ms ease; }
+.shortlisted-overall-review[open] > summary svg { transform: rotate(180deg); }
+.shortlisted-ai-review-content { display: grid; gap: 9px; border-top: 1px solid #eee; padding: 10px 0 12px; }
+.shortlisted-ai-review-content > p, .shortlisted-overall-review > p { margin: 0; color: #555; font-size: 10px; line-height: 1.55; }
+.shortlisted-overall-review-content { border-top: 1px solid #eee; padding: 10px 0 12px; }
+.shortlisted-overall-review-content p { margin: 0; color: #888; font-size: 10px; line-height: 1.55; }
+.shortlisted-ai-review .shortlisted-review-empty, .shortlisted-overall-review > p { color: #888; }
+.shortlisted-review-signals { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; border-top: 1px solid #eee; padding-top: 10px; }
+.shortlisted-review-signals strong { color: #444; font-size: 9px; }
+.shortlisted-review-signals ul { display: grid; gap: 5px; margin: 5px 0 0; padding-left: 15px; color: #666; font-size: 9px; line-height: 1.45; }
+.shortlisted-overall-review { background: #fafafa; }
 .schedule-modal { width: min(520px, 100%); max-height: calc(100vh - 40px); overflow-y: auto; border: 1px solid #e5e5e2; border-radius: 8px; background: #fff; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.18); }
 .schedule-form { display: grid; gap: 16px; padding: 18px 22px 22px; }
 .schedule-recipient { display: grid; gap: 4px; margin: 0; padding-bottom: 14px; border-bottom: 1px solid #eee; }

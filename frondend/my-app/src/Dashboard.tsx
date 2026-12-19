@@ -44,7 +44,7 @@ import {
 } from "./components/ui/chart"
 import { Progress } from "./components/ui/progress"
 
-type DashboardSection = "Overview" | "Job posts" | "Applications" | "Calendar" | "Company profile"
+type DashboardSection = "Overview" | "Job posts" | "Applications" | "Shortlisted" | "Calendar" | "Company profile"
 
 type GitHubAnalysis = {
   summary: string
@@ -170,6 +170,7 @@ const navigation = [
   { label: "Overview", icon: LayoutDashboard },
   { label: "Job posts", icon: BriefcaseBusiness },
   { label: "Applications", icon: Users },
+  { label: "Shortlisted", icon: Users },
   { label: "Calendar", icon: CalendarDays },
   { label: "Company profile", icon: Settings },
 ] as const
@@ -302,6 +303,7 @@ export function Dashboard({ profileName, onSignOut }: DashboardProps) {
             <JobPostsSection jobs={jobs} onCreateJob={() => setCreateJobOpen(true)} onSaveJobs={saveJobs} />
           )}
           {activeSection === "Applications" && <ApplicationsSection jobs={jobs} profileName={profileName} onInterviewScheduled={loadJobs} />}
+          {activeSection === "Shortlisted" && <ShortlistedSection jobs={jobs} />}
           {activeSection === "Calendar" && <CalendarSection />}
           {activeSection === "Company profile" && <CompanyProfileSection profileName={profileName} />}
         </div>
@@ -323,6 +325,7 @@ function JobsOverview({
   onViewJobs: () => void
 }) {
   const applicantCount = jobs.reduce((total, job) => total + job.applicants.length, 0)
+  const pipelineCount = jobs.reduce((total, job) => total + job.applicants.filter((applicant) => applicant.status !== "Rejected" && applicant.status !== "Hired").length, 0)
   const openJobs = jobs.filter((job) => job.status === "Open").length
   const applicantTrend = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"].map((month, index) => ({
     month,
@@ -356,7 +359,7 @@ function JobsOverview({
         <MetricCard icon={BriefcaseBusiness} label="Open positions" value={String(openJobs)} detail="Active job posts" />
         <MetricCard icon={Users} label="Applications" value={String(applicantCount)} detail="Across all roles" />
         <MetricCard icon={LayoutDashboard} label="Job posts" value={String(jobs.length)} detail="Published and draft" />
-        <MetricCard icon={BriefcaseBusiness} label="Hiring pipeline" value="0" detail="Candidates in review" />
+        <MetricCard icon={BriefcaseBusiness} label="Hiring pipeline" value={String(pipelineCount)} detail="Active candidates" />
       </div>
 
       <div className="overview-analytics-grid">
@@ -561,7 +564,7 @@ function ApplicationsSection({ jobs, profileName, onInterviewScheduled }: { jobs
     }
     return Date.parse(right.appliedAt) - Date.parse(left.appliedAt)
   })
-  const hasScheduledInterview = selectedApplicant?.status === "Accepted"
+  const hasScheduledInterview = selectedApplicant?.status === "Shortlisted" || selectedApplicant?.status === "Accepted"
   const interviewDateTime = interviewDate && interviewTime
     ? new Date(`${interviewDate}T${interviewTime}`).toLocaleString(undefined, { dateStyle: "full", timeStyle: "short" })
     : ""
@@ -784,6 +787,82 @@ function ApplicationsSection({ jobs, profileName, onInterviewScheduled }: { jobs
               </div>
             )}
           </section>
+        </div>
+      )}
+    </SectionPage>
+  )
+}
+
+function ShortlistedSection({ jobs }: { jobs: JobPost[] }) {
+  const shortlisted = jobs.flatMap((job) => job.applicants
+    .filter((applicant) => applicant.status === "Shortlisted" || applicant.status === "Accepted")
+    .map((applicant) => ({ ...applicant, jobTitle: job.title })))
+  const [selectedApplicantId, setSelectedApplicantId] = useState<number | null>(null)
+  const selectedApplicant = shortlisted.find((applicant) => applicant.id === selectedApplicantId) || shortlisted[0]
+
+  return (
+    <SectionPage eyebrow="CANDIDATES" title="Shortlisted" description="Candidates with scheduled interviews and their current review.">
+      {shortlisted.length === 0 ? (
+        <Card className="dashboard-card section-empty-card"><CardContent><div className="section-empty-icon"><Users size={22} /></div><h2>No shortlisted candidates</h2><p>Scheduling an interview adds that candidate to this list.</p></CardContent></Card>
+      ) : (
+        <div className="shortlisted-layout">
+          <Card className="dashboard-card shortlisted-list-card">
+            <CardHeader className="applications-filter-header">
+              <div><CardTitle>Shortlisted candidates</CardTitle><CardDescription>{shortlisted.length} candidates</CardDescription></div>
+            </CardHeader>
+            <CardContent>
+              <div className="shortlisted-candidate-list">
+                {shortlisted.map((applicant) => (
+                  <button
+                    aria-pressed={selectedApplicant?.id === applicant.id}
+                    className={`shortlisted-candidate${selectedApplicant?.id === applicant.id ? " is-active" : ""}`}
+                    key={applicant.id}
+                    onClick={() => setSelectedApplicantId(applicant.id)}
+                    type="button"
+                  >
+                    <span className="applicant-avatar">{applicant.name.slice(0, 1).toUpperCase()}</span>
+                    <span className="shortlisted-candidate-copy"><strong>{applicant.name}</strong><small>{applicant.jobTitle}</small></span>
+                    {applicant.roleMatchScore !== null && <span className="shortlisted-match-score">{applicant.roleMatchScore}/100</span>}
+                  </button>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
+          {selectedApplicant && <Card className="dashboard-card shortlisted-review-card">
+            <CardHeader className="applicant-detail-header">
+              <div className="applicant-profile-heading">
+                <span className="applicant-avatar large">{selectedApplicant.name.slice(0, 1).toUpperCase()}</span>
+                <div><CardTitle>{selectedApplicant.name}</CardTitle><CardDescription>{selectedApplicant.jobTitle}</CardDescription></div>
+              </div>
+              <span className="applicant-status-badge">{selectedApplicant.status}</span>
+            </CardHeader>
+            <CardContent className="shortlisted-review-content">
+              <dl className="shortlisted-candidate-facts">
+                <div><dt>Email</dt><dd>{selectedApplicant.email}</dd></div>
+                <div><dt>Experience</dt><dd>{selectedApplicant.experience}</dd></div>
+                <div><dt>Applied</dt><dd>{new Date(selectedApplicant.appliedAt).toLocaleDateString()}</dd></div>
+              </dl>
+              <details className="shortlisted-ai-review">
+                <summary>
+                  <strong>Current role review</strong>
+                  {selectedApplicant.roleMatchScore !== null && <span>{getRoleMatchRating(selectedApplicant.roleMatchScore)} · {selectedApplicant.roleMatchScore}/100</span>}
+                  <ChevronDown aria-hidden="true" size={15} />
+                </summary>
+                <div className="shortlisted-ai-review-content">
+                  {selectedApplicant.roleMatchSummary ? <p>{selectedApplicant.roleMatchSummary}</p> : <p className="shortlisted-review-empty">No role review is available yet.</p>}
+                  {(selectedApplicant.roleMatchStrengths.length > 0 || selectedApplicant.roleMatchGaps.length > 0) && <div className="shortlisted-review-signals">
+                    {selectedApplicant.roleMatchStrengths.length > 0 && <div><strong>Evidence</strong><ul>{selectedApplicant.roleMatchStrengths.map((item) => <li key={item}>{item}</li>)}</ul></div>}
+                    {selectedApplicant.roleMatchGaps.length > 0 && <div><strong>Follow-up areas</strong><ul>{selectedApplicant.roleMatchGaps.map((item) => <li key={item}>{item}</li>)}</ul></div>}
+                  </div>}
+                </div>
+              </details>
+              <details className="shortlisted-overall-review">
+                <summary><strong>Overall review</strong><ChevronDown aria-hidden="true" size={15} /></summary>
+                <div className="shortlisted-overall-review-content"><p>No overall review is available yet.</p></div>
+              </details>
+            </CardContent>
+          </Card>}
         </div>
       )}
     </SectionPage>

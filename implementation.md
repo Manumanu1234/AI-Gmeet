@@ -1,14 +1,6 @@
 Features Current Implementation.. plan
 -----------
-  --HR_MODULE--
-    
-    1.email 
-    2.autmatic resume handling
-    5.meeting shedule
-    etc...
-
  ---AI_CORE_MODULE---
-    mainly litllm configuration
     1.langgraph flow
     2.question preperation
     3.todo like completion by agent
