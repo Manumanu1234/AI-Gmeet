@@ -71,6 +71,21 @@ class Event(Base):
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
 
+class InterviewPlan(Base):
+    __tablename__ = "interview_plans"
+
+    id = Column(Integer, primary_key=True, index=True)
+    event_id = Column(Integer, ForeignKey("events.id", ondelete="CASCADE"), nullable=False, unique=True, index=True)
+    status = Column(String(30), nullable=False, default="pending", server_default="pending")
+    job_requirements = Column(JSON, nullable=False, default=list)
+    questions = Column(JSON, nullable=False, default=list)
+    resume_summary = Column(Text, nullable=True)
+    personal_details = Column(JSON, nullable=True)
+    error = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+
 class CompanyProfile(Base):
     __tablename__ = "company_profiles"
 

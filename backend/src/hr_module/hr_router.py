@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from src.hr_module.git_analyse import analyze_github_profile
 from src.ai_module.resume_handling import ResumeHandling
+from src.ai_module.before_interview import create_interview_plan
 from src.auth_module.auth_service import AuthService
 from src.auth_module.google_mail import send_gmail_email
 from src.db import CompanyProfile, Event, JobApplication, JobPost
@@ -360,6 +361,10 @@ def schedule_application_interview(
         db.rollback()
         logger.exception("Could not store scheduled interview")
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Email sent, but the interview could not be saved") from exc
+    try:
+        asyncio.run(create_interview_plan(db, event.id))
+    except Exception:
+        logger.exception("Interview was scheduled, but its plan could not be generated")
     return event
 
 
