@@ -1,7 +1,8 @@
 from pathlib import Path
+import os
 
 
-MEET_URL = "https://meet.google.com/axd-icqw-ugj"
+MEET_URL = os.getenv("MEET_URL", "https://meet.google.com/axd-icqw-ugj")
 USER_DATA_DIR = Path.home() / ".meet-automation-chrome"
 CDP_HOST = "127.0.0.1"
 CDP_PORT = 9222

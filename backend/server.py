@@ -1,4 +1,5 @@
 import os
+from contextlib import asynccontextmanager
 
 from dotenv import load_dotenv
 from fastapi import FastAPI
@@ -11,12 +12,23 @@ from src.auth_module.auth_router import router as auth_router
 from src.ai_module.ai_router import router as ai_router
 from src.auth_module.auth_service import get_secret_key
 from src.hr_module.hr_router import router as hr_router
+from src.hr_module.interview_scheduler import start_interview_scheduler, stop_interview_scheduler
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    start_interview_scheduler()
+    try:
+        yield
+    finally:
+        await stop_interview_scheduler()
 
 
 app = FastAPI(
     title="Meetora",
     description="INTERVIEW Meetora API",
     version="0.1.0",
+    lifespan=lifespan,
 )
 
 allowed_origins = [

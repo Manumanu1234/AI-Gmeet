@@ -98,6 +98,8 @@ class EventResponse(BaseModel):
     starts_at: datetime
     timezone: str
     meet_link: AnyHttpUrl
+    status: str
+    triggered_at: datetime | None
     created_at: datetime
 
 

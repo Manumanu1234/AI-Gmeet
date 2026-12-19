@@ -66,6 +66,8 @@ class Event(Base):
     starts_at = Column(DateTime(timezone=True), nullable=False, index=True)
     timezone = Column(String(100), nullable=False)
     meet_link = Column(String(2048), nullable=False)
+    status = Column(String(30), nullable=False, default="scheduled", server_default="scheduled")
+    triggered_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
 

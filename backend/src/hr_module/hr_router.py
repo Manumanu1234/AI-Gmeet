@@ -349,6 +349,8 @@ def schedule_application_interview(
     event.starts_at = payload.starts_at.astimezone(timezone.utc)
     event.timezone = payload.timezone
     event.meet_link = meet_link
+    event.status = "scheduled"
+    event.triggered_at = None
     application.status = "Shortlisted"
     db.add(event)
     try:

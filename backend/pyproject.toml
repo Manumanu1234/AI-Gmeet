@@ -34,6 +34,7 @@ dependencies = [
     "litellm>=1.114.0",
     "pymupdf>=2.2",
     "docx2txt>=0.8",
+    "apscheduler>=3.10,<4",
 ]
 
 [build-system]
