@@ -79,11 +79,12 @@ class Settings:
         models = []
 
         for i, key in enumerate(api_keys, start=1):
-            if not key:
+            if not key or not key.strip():
                 continue
-            key,provider_person=key.split(" ")
+            api_key, _, provider_person = key.strip().partition(" ")
+            provider_person = provider_person or provider
             model = copy.deepcopy(template)
-            model["litellm_params"]["api_key"] = key
+            model["litellm_params"]["api_key"] = api_key
             model["model_info"]["id"] = f"{self._next_color()} {provider_person} {i}"
 
             models.append(model)

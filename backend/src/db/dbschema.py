@@ -44,6 +44,13 @@ class JobApplication(Base):
     resume_id = Column(String(36), nullable=True, index=True)
     resume_name = Column(String(255), nullable=True)
     resume_url = Column(String(2048), nullable=True)
+    github_url = Column(String(2048), nullable=True)
+    leetcode_url = Column(String(2048), nullable=True)
+    role_match_score = Column(Integer, nullable=True)
+    role_match_summary = Column(Text, nullable=True)
+    role_match_strengths = Column(JSON, nullable=True)
+    role_match_gaps = Column(JSON, nullable=True)
+    github_analysis = Column(JSON, nullable=True)
     status = Column(String(30), nullable=False, default="New")
     applied_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
 

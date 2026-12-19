@@ -1,5 +1,5 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react"
-import { ArrowLeft, BriefcaseBusiness, Check, Clock3, MapPin, Upload } from "lucide-react"
+import { ArrowLeft, BriefcaseBusiness, Check, Clock3, LoaderCircle, MapPin, Upload } from "lucide-react"
 import { Button } from "./components/ui/button"
 
 const API_BASE_URL = (import.meta.env.VITE_API_URL || "http://localhost:8000").replace(/\/$/, "")
@@ -53,6 +53,7 @@ export function JobApplicationPage({ jobId }: { jobId: string }) {
   const [job, setJob] = useState<JobPost | null>(null)
   const [loading, setLoading] = useState(true)
   const [submissionError, setSubmissionError] = useState("")
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const [alreadyApplied, setAlreadyApplied] = useState(false)
   const [checkingApplication, setCheckingApplication] = useState(false)
 
@@ -113,35 +114,42 @@ export function JobApplicationPage({ jobId }: { jobId: string }) {
 
   async function submitApplication(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!job || job.status !== "Open") return
+    if (!job || job.status !== "Open" || isSubmitting) return
 
     setSubmissionError("")
     const form = new FormData(event.currentTarget)
     if (resumeFile) form.set("resume", resumeFile, resumeFile.name)
 
-    const response = await fetch(`${API_BASE_URL}/hr/public/jobs/${encodeURIComponent(jobId)}/applications`, {
-      method: "POST",
-      body: form,
-    })
-    if (response.ok) {
-      setSubmitted(true)
-      return
-    }
+    setIsSubmitting(true)
+    try {
+      const response = await fetch(`${API_BASE_URL}/hr/public/jobs/${encodeURIComponent(jobId)}/applications`, {
+        method: "POST",
+        body: form,
+      })
+      if (response.ok) {
+        setSubmitted(true)
+        return
+      }
 
-    if (response.status === 409) {
-      setAlreadyApplied(true)
-      return
-    }
+      if (response.status === 409) {
+        setAlreadyApplied(true)
+        return
+      }
 
-    const result = await response.json().catch(() => null) as { detail?: Array<{ loc?: string[]; msg?: string }> | string } | null
-    if (Array.isArray(result?.detail)) {
-      const firstError = result.detail[0]
-      const field = firstError.loc?.at(-1)?.replaceAll("_", " ")
-      setSubmissionError(field ? `${field}: ${firstError.msg}` : firstError.msg || "Could not submit application")
-    } else if (typeof result?.detail === "string") {
-      setSubmissionError(result.detail)
-    } else {
-      setSubmissionError("Could not submit application")
+      const result = await response.json().catch(() => null) as { detail?: Array<{ loc?: string[]; msg?: string }> | string } | null
+      if (Array.isArray(result?.detail)) {
+        const firstError = result.detail[0]
+        const field = firstError.loc?.at(-1)?.replaceAll("_", " ")
+        setSubmissionError(field ? `${field}: ${firstError.msg}` : firstError.msg || "Could not submit application")
+      } else if (typeof result?.detail === "string") {
+        setSubmissionError(result.detail)
+      } else {
+        setSubmissionError("Could not submit application")
+      }
+    } catch {
+      setSubmissionError("Could not reach the server. Check your connection and try again.")
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -200,7 +208,10 @@ export function JobApplicationPage({ jobId }: { jobId: string }) {
                 <label className="candidate-resume" htmlFor="candidate-resume"><span className="upload-icon"><Upload size={18} /></span><strong>{resumeName || "Upload your resume"}</strong><small>PDF, DOC, or DOCX</small><input id="candidate-resume" name="resume" type="file" accept=".pdf,.doc,.docx" onChange={chooseResume} required /></label>
                 {checkingApplication && <p className="application-form-error" role="status">Checking application status…</p>}
                 {submissionError && <p className="application-form-error" role="alert">{submissionError}</p>}
-                <Button className="dashboard-primary-button application-submit" type="submit">Submit application</Button>
+                <Button className="dashboard-primary-button application-submit" type="submit" disabled={isSubmitting} aria-busy={isSubmitting}>
+                  {isSubmitting && <LoaderCircle className="application-submit-spinner" size={15} aria-hidden="true" />}
+                  {isSubmitting ? "Submitting application…" : "Submit application"}
+                </Button>
               </form>
             </>
           )}

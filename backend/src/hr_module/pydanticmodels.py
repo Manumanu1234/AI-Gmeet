@@ -66,6 +66,13 @@ class ApplicationResponse(BaseModel):
     resume_id: str | None
     resume_name: str | None
     resume_url: str | None
+    github_url: str | None
+    leetcode_url: str | None
+    role_match_score: int | None
+    role_match_summary: str | None
+    role_match_strengths: list[str] | None
+    role_match_gaps: list[str] | None
+    github_analysis: dict | None
     status: str
     applied_at: datetime
 

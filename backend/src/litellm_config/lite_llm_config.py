@@ -6,6 +6,8 @@ from litellm import completion_cost
 from dotenv import load_dotenv
 import os
 import asyncio
+from typing import Type
+from pydantic import BaseModel
 load_dotenv()
 class LiteLLMConfig(LiteLLMData):
     def __init__(self,GEMINI_PROMPT,GROQ_PROMPT):
@@ -13,10 +15,20 @@ class LiteLLMConfig(LiteLLMData):
         self.GEMINI_PROMPT=GEMINI_PROMPT
         self.GROQ_PROMPT=GROQ_PROMPT
 
+    async def gemini_structured(self, system_prompt: str, user_text: str, schema: Type[BaseModel]):
+        structured_model = self.gemini_lanchain.with_structured_output(schema)
+        return await structured_model.ainvoke([
+            ("system", system_prompt),
+            ("human", user_text),
+        ])
+
     async def gemini(self,user_text: str):
         response = await self.gemini_router.acompletion(
             model="gemini",
-            messages=[{"role": "system", "content": self.GEMINI_PROMPT}]
+            messages=[
+                {"role": "system", "content": self.GEMINI_PROMPT},
+                {"role": "user", "content": user_text},
+            ],
         )
 
         #for debugging and cost calculation

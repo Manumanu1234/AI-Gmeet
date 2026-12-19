@@ -2,6 +2,7 @@ import logging
 import re
 import shutil
 import uuid
+import asyncio
 from datetime import datetime, timezone
 from html import escape
 from pathlib import Path
@@ -14,6 +15,8 @@ from sqlalchemy import func
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from src.hr_module.git_analyse import analyze_github_profile
+from src.ai_module.resume_handling import ResumeHandling
 from src.auth_module.auth_service import AuthService
 from src.auth_module.google_mail import send_gmail_email
 from src.db import CompanyProfile, Event, JobApplication, JobPost
@@ -484,6 +487,28 @@ async def submit_application(
                 output.write(chunk)
         resume_url = str(stored_path)
 
+    analysis = None
+    github_analysis = None
+    if resume_url:
+        analysis = await ResumeHandling().analyze_resume(
+            resume_path=resume_url,
+            job_title=job.title,
+            department=job.department,
+            description=job.description,
+        )
+        if analysis is not None:
+            github_url = str(analysis.github_url) if analysis.github_url else None
+            leetcode_url = str(analysis.leetcode_url) if analysis.leetcode_url else None
+            github_analysis = await asyncio.to_thread(analyze_github_profile, github_url)
+        else:
+            github_url = None
+            leetcode_url = None
+    else:
+        github_url = None
+        leetcode_url = None
+
+    analysis_data = analysis.model_dump(mode="json") if analysis is not None else {}
+
     application = JobApplication(
         job_post_id=job.id,
         full_name=full_name,
@@ -493,6 +518,13 @@ async def submit_application(
         resume_id=resume_id,
         resume_name=resume_name,
         resume_url=resume_url,
+        github_url=github_url,
+        leetcode_url=leetcode_url,
+        role_match_score=analysis_data.get("role_match_score"),
+        role_match_summary=analysis_data.get("fit_summary"),
+        role_match_strengths=analysis_data.get("strengths"),
+        role_match_gaps=analysis_data.get("gaps"),
+        github_analysis=github_analysis,
         status="New",
     )
     db.add(application)

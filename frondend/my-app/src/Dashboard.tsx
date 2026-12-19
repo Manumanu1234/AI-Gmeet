@@ -4,8 +4,12 @@ import {
   AudioLines,
   BriefcaseBusiness,
   CalendarDays,
+  Code2,
+  ChevronDown,
   ChevronRight,
   Copy,
+  ExternalLink,
+  GitBranch,
   Mail,
   LayoutDashboard,
   LogOut,
@@ -38,8 +42,29 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "./components/ui/chart"
+import { Progress } from "./components/ui/progress"
 
 type DashboardSection = "Overview" | "Job posts" | "Applications" | "Calendar" | "Company profile"
+
+type GitHubAnalysis = {
+  summary: string
+  username: string
+  bio: string
+  followers: number
+  public_repos: number
+  analyzed_repos: number
+  stars_in_analyzed_repos: number
+  forks_in_analyzed_repos: number
+  top_languages: Array<{ name: string; repository_count: number }>
+  recent_repositories: Array<{
+    name: string
+    description: string
+    language: string | null
+    stars: number
+    pushed_at: string | null
+    url: string | null
+  }>
+}
 
 type Applicant = {
   id: number
@@ -50,6 +75,13 @@ type Applicant = {
   resumeId: string | null
   resumeName: string
   resumeUrl: string | null
+  githubUrl: string | null
+  leetcodeUrl: string | null
+  roleMatchScore: number | null
+  roleMatchSummary: string | null
+  roleMatchStrengths: string[]
+  roleMatchGaps: string[]
+  githubAnalysis: GitHubAnalysis | null
   appliedAt: string
   status: string
 }
@@ -89,6 +121,13 @@ type ApiApplication = {
   resume_id: string | null
   resume_name: string | null
   resume_url: string | null
+  github_url?: string | null
+  leetcode_url?: string | null
+  role_match_score?: number | null
+  role_match_summary?: string | null
+  role_match_strengths?: string[] | null
+  role_match_gaps?: string[] | null
+  github_analysis?: GitHubAnalysis | null
   applied_at: string
   status: string
 }
@@ -104,6 +143,23 @@ type ApiEvent = {
 type CalendarEvent = { id: number; date: string; time: string; title: string; meetLink?: string }
 
 const API_BASE_URL = (import.meta.env.VITE_API_URL || "http://localhost:8000").replace(/\/$/, "")
+
+function safeProfileUrl(value: string | null) {
+  if (!value) return null
+  try {
+    const url = new URL(value)
+    return url.protocol === "http:" || url.protocol === "https:" ? url.href : null
+  } catch {
+    return null
+  }
+}
+
+function getRoleMatchRating(score: number) {
+  if (score >= 85) return "Excellent match"
+  if (score >= 70) return "Strong match"
+  if (score >= 50) return "Partial match"
+  return "Limited match"
+}
 
 type DashboardProps = {
   profileName: string
@@ -150,6 +206,13 @@ export function Dashboard({ profileName, onSignOut }: DashboardProps) {
           resumeId: application.resume_id,
           resumeName: application.resume_name || "Resume not attached",
           resumeUrl: application.resume_url,
+          githubUrl: application.github_url || null,
+          leetcodeUrl: application.leetcode_url || null,
+          roleMatchScore: application.role_match_score ?? null,
+          roleMatchSummary: application.role_match_summary || null,
+          roleMatchStrengths: application.role_match_strengths || [],
+          roleMatchGaps: application.role_match_gaps || [],
+          githubAnalysis: application.github_analysis || null,
           appliedAt: application.applied_at,
           status: application.status,
         })),
@@ -469,6 +532,7 @@ function JobPostsSection({
 function ApplicationsSection({ jobs, profileName, onInterviewScheduled }: { jobs: JobPost[]; profileName: string; onInterviewScheduled: () => Promise<void> }) {
   const [selectedJobId, setSelectedJobId] = useState<number>(jobs[0]?.id || 0)
   const [selectedApplicantId, setSelectedApplicantId] = useState<number | null>(null)
+  const [applicantSort, setApplicantSort] = useState<"newest" | "match">("newest")
   const [scheduleOpen, setScheduleOpen] = useState(false)
   const [emailPreview, setEmailPreview] = useState(false)
   const [interviewDate, setInterviewDate] = useState("")
@@ -491,6 +555,12 @@ function ApplicationsSection({ jobs, profileName, onInterviewScheduled }: { jobs
   }
   const selectedJob = jobs.find((job) => job.id === selectedJobId) || jobs[0]
   const selectedApplicant = selectedJob?.applicants.find((applicant) => applicant.id === selectedApplicantId)
+  const sortedApplicants = [...(selectedJob?.applicants || [])].sort((left, right) => {
+    if (applicantSort === "match") {
+      return (right.roleMatchScore ?? -1) - (left.roleMatchScore ?? -1)
+    }
+    return Date.parse(right.appliedAt) - Date.parse(left.appliedAt)
+  })
   const hasScheduledInterview = selectedApplicant?.status === "Accepted"
   const interviewDateTime = interviewDate && interviewTime
     ? new Date(`${interviewDate}T${interviewTime}`).toLocaleString(undefined, { dateStyle: "full", timeStyle: "short" })
@@ -555,8 +625,13 @@ function ApplicationsSection({ jobs, profileName, onInterviewScheduled }: { jobs
               <select id="job-filter" className="applications-job-select" value={selectedJob?.id || ""} onChange={(event) => { setSelectedJobId(Number(event.target.value)); setSelectedApplicantId(null) }}>
                 {jobs.map((job) => <option value={job.id} key={job.id}>{job.title} ({job.applicants.length})</option>)}
               </select>
+              <label className="applications-job-label applications-sort-label" htmlFor="applicant-sort">Sort applicants</label>
+              <select id="applicant-sort" className="applications-sort-select" value={applicantSort} onChange={(event) => setApplicantSort(event.target.value as "newest" | "match")}>
+                <option value="newest">Newest first</option>
+                <option value="match">Best role match</option>
+              </select>
               <div className="applicant-card-list">
-                {selectedJob?.applicants.length ? selectedJob.applicants.map((applicant) => (
+                {sortedApplicants.length ? sortedApplicants.map((applicant) => (
                   <Card
                     className={`applicant-card${selectedApplicantId === applicant.id ? " is-active" : ""}`}
                     key={applicant.id}
@@ -568,7 +643,7 @@ function ApplicationsSection({ jobs, profileName, onInterviewScheduled }: { jobs
                   >
                     <CardContent>
                       <span className="applicant-avatar">{applicant.name.slice(0, 1).toUpperCase()}</span>
-                      <span className="applicant-card-copy"><strong>{applicant.name}</strong><small>{applicant.experience}</small></span>
+                      <span className="applicant-card-copy"><strong>{applicant.name}</strong><small>{applicant.experience}</small>{applicant.roleMatchScore !== null && <small className="applicant-card-match">{getRoleMatchRating(applicant.roleMatchScore)}</small>}</span>
                       <ChevronRight aria-hidden="true" size={14} />
                     </CardContent>
                   </Card>
@@ -585,7 +660,10 @@ function ApplicationsSection({ jobs, profileName, onInterviewScheduled }: { jobs
                     <span className="applicant-avatar large">{selectedApplicant.name.slice(0, 1).toUpperCase()}</span>
                     <div><CardTitle>{selectedApplicant.name}</CardTitle><CardDescription>{selectedApplicant.experience}</CardDescription></div>
                   </div>
-                  <span className="applicant-status-badge">{selectedApplicant.status}</span>
+                  <div className="applicant-header-badges">
+                    {selectedApplicant.roleMatchScore !== null && <span className="applicant-role-match-badge">{getRoleMatchRating(selectedApplicant.roleMatchScore)}</span>}
+                    <span className="applicant-status-badge">{selectedApplicant.status}</span>
+                  </div>
                 </CardHeader>
                 <CardContent>
                   <dl className="applicant-details">
@@ -595,6 +673,73 @@ function ApplicationsSection({ jobs, profileName, onInterviewScheduled }: { jobs
                     <div className="applicant-detail-field"><dt>Applied</dt><dd>{new Date(selectedApplicant.appliedAt).toLocaleString()}</dd></div>
                     <div className="applicant-detail-field applicant-resume-field"><dt>Resume</dt><dd>{selectedApplicant.resumeId ? <button className="resume-download-link" type="button" onClick={() => void downloadResume(selectedApplicant.id, selectedApplicant.resumeName)}>{selectedApplicant.resumeName}</button> : "Resume not attached"}</dd></div>
                   </dl>
+                  {selectedApplicant.roleMatchScore !== null && <section className="applicant-fit-analysis" aria-label="AI role match analysis">
+                    <div className="applicant-fit-header">
+                      <div className="applicant-fit-title"><span>RESUME REVIEW</span><strong>Role match</strong></div>
+                      <div className="applicant-fit-score">
+                        <strong>{getRoleMatchRating(selectedApplicant.roleMatchScore)}</strong>
+                        <span>{selectedApplicant.roleMatchScore}<small> / 100</small></span>
+                      </div>
+                    </div>
+                    <Progress
+                      className="applicant-fit-progress"
+                      aria-label="AI role match score"
+                      getAriaValueText={() => `${selectedApplicant.roleMatchScore} out of 100`}
+                      max={100}
+                      value={selectedApplicant.roleMatchScore}
+                    />
+                    {selectedApplicant.roleMatchSummary && <p className="applicant-fit-summary">{selectedApplicant.roleMatchSummary}</p>}
+                    {(selectedApplicant.roleMatchStrengths.length > 0 || selectedApplicant.roleMatchGaps.length > 0) && <div className="applicant-fit-assessments">
+                      {selectedApplicant.roleMatchStrengths.length > 0 && <div className="applicant-fit-assessment is-evidence"><strong>Evidence</strong><ul>{selectedApplicant.roleMatchStrengths.map((item) => <li key={item}>{item}</li>)}</ul></div>}
+                      {selectedApplicant.roleMatchGaps.length > 0 && <div className="applicant-fit-assessment is-gaps"><strong>Areas to explore</strong><ul>{selectedApplicant.roleMatchGaps.map((item) => <li key={item}>{item}</li>)}</ul></div>}
+                    </div>}
+                  </section>}
+                  <details className="applicant-more-details" key={selectedApplicant.id}>
+                    <summary>
+                      <span>Show more details</span>
+                      <span className="profile-count">{Number(Boolean(safeProfileUrl(selectedApplicant.githubUrl))) + Number(Boolean(safeProfileUrl(selectedApplicant.leetcodeUrl)))} of 2 available</span>
+                      <ChevronDown aria-hidden="true" size={15} />
+                    </summary>
+                    <div className="applicant-profile-insights">
+                      {safeProfileUrl(selectedApplicant.githubUrl) ? <a className="applicant-profile-link" href={safeProfileUrl(selectedApplicant.githubUrl)!} target="_blank" rel="noreferrer">
+                        <GitBranch aria-hidden="true" size={17} />
+                        <span><strong>GitHub</strong><small>{selectedApplicant.githubAnalysis?.username ? `@${selectedApplicant.githubAnalysis.username}` : "Open profile"}</small></span>
+                        <ExternalLink aria-hidden="true" size={14} />
+                      </a> : <div className="applicant-profile-link is-unavailable">
+                        <GitBranch aria-hidden="true" size={17} />
+                        <span><strong>GitHub</strong><small>Not available</small></span>
+                      </div>}
+                      {safeProfileUrl(selectedApplicant.leetcodeUrl) ? <a className="applicant-profile-link" href={safeProfileUrl(selectedApplicant.leetcodeUrl)!} target="_blank" rel="noreferrer">
+                        <Code2 aria-hidden="true" size={17} />
+                        <span><strong>LeetCode</strong><small>Open profile</small></span>
+                        <ExternalLink aria-hidden="true" size={14} />
+                      </a> : <div className="applicant-profile-link is-unavailable">
+                        <Code2 aria-hidden="true" size={17} />
+                        <span><strong>LeetCode</strong><small>Not available</small></span>
+                      </div>}
+                      {selectedApplicant.githubAnalysis && <section className="profile-analysis-section">
+                        <div className="profile-analysis-heading"><strong>GitHub activity</strong><span>{selectedApplicant.githubAnalysis.analyzed_repos} repositories reviewed</span></div>
+                        {selectedApplicant.githubAnalysis.bio && <p className="profile-analysis-summary">{selectedApplicant.githubAnalysis.bio}</p>}
+                        <dl className="profile-metrics">
+                          <div><dt>Public repos</dt><dd>{selectedApplicant.githubAnalysis.public_repos}</dd></div>
+                          <div><dt>Stars</dt><dd>{selectedApplicant.githubAnalysis.stars_in_analyzed_repos}</dd></div>
+                          <div><dt>Followers</dt><dd>{selectedApplicant.githubAnalysis.followers}</dd></div>
+                          <div><dt>Forks</dt><dd>{selectedApplicant.githubAnalysis.forks_in_analyzed_repos}</dd></div>
+                        </dl>
+                        {selectedApplicant.githubAnalysis.top_languages.length > 0 && <div className="profile-language-list" aria-label="Top programming languages">
+                          {selectedApplicant.githubAnalysis.top_languages.map((language) => <span key={language.name}>{language.name}<small>{language.repository_count}</small></span>)}
+                        </div>}
+                        {selectedApplicant.githubAnalysis.recent_repositories.length > 0 && <div className="profile-repositories">
+                          <strong>Recently active repositories</strong>
+                          <ul>{selectedApplicant.githubAnalysis.recent_repositories.slice(0, 4).map((repository) => <li key={repository.name}>
+                            {safeProfileUrl(repository.url) ? <a href={safeProfileUrl(repository.url)!} target="_blank" rel="noreferrer">{repository.name}</a> : <span>{repository.name}</span>}
+                            <span>{repository.language || "Repository"}</span><span>{repository.stars} stars</span>
+                          </li>)}</ul>
+                        </div>}
+                        <p className="profile-analysis-summary">{selectedApplicant.githubAnalysis.summary}</p>
+                      </section>}
+                    </div>
+                  </details>
                   <div className="applicant-schedule-action"><Button className="dashboard-primary-button" type="button" onClick={openSchedule}><CalendarDays size={15} /> {hasScheduledInterview ? "Reschedule & resend" : "Schedule & email"}</Button></div>
                   {scheduleSuccess && <p className="schedule-success" role="status">{scheduleSuccess}</p>}
                 </CardContent>
