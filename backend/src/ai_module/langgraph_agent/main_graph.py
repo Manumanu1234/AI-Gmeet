@@ -73,11 +73,11 @@ class AnswerEvaluation(BaseModel):
 
 @lru_cache(maxsize=1)
 def get_model():
-	"""Build the configured LiteLLM Groq chat model lazily."""
+	"""Build the configured LiteLLM Gemini chat model lazily."""
 	llm = LiteLLMConfig(GEMINI_PROMPT=GEMINI_PROMPT, GROQ_PROMPT=GROQ_PROMPT)
-	if not llm.groq_model_list:
-		raise RuntimeError("Set at least one GROQ_API_KEY1 through GROQ_API_KEY5 before starting the interview.")
-	return llm.groq_litellm
+	if not llm.gemini_model_list:
+		raise RuntimeError("Set at least one GEMINI_API_KEY1 through GEMINI_API_KEY8 before starting the interview.")
+	return llm.gemini_lanchain
 
 
 @tool
