@@ -1,0 +1,33 @@
+[18:17:36] Remote: Yes, I'm ready to start the interview.
+[18:17:57] Remote: Reusable component is basically once you define the components, we can reuse it.
+[18:18:00] Remote: Many times and wherever it's possible.
+[18:18:35] Remote: Get data from API is basically defined by the backend developers and we are like calling the API by using the request like POST, GET and fetching the data and displaying based on the design or in the front end logic.
+[18:19:04] Remote: I don't know the answer. Moving to the next question.
+[18:19:16] Remote: No, take the next question.
+[18:19:28] Remote: Move to the question.
+[18:19:44] Remote: I don't know the answer.
+[18:19:58] Remote: Moving to the next question.
+[18:20:20] Remote: Reconsideration of oversociality, I don't know.
+[18:20:22] Remote: Next question.
+[18:20:34] Remote: Move to the next question.
+[18:20:48] Remote: Move to the next question.
+[18:21:00] Remote: Yes.
+[18:21:29] Remote: State management is used basically used for whenever the page is refreshed, the components will retain the water data that is stored.
+[18:21:52] Remote: By using the API testing and by using the multiple other unit testing and all.
+[18:27:42] Remote: Yes, I'm ready to start the interview.
+[18:28:20] Remote: Reusable components are small and independent piece of UI that can be used multiple times in an application. For example, button, navigation bars and headers. With the reusable components, we can code reusability, less code duplication and easy maintenance.
+[18:28:21] Remote: Can be achieved.
+[18:29:02] Remote: An API allows front end to communicate with the back end and retrieve data. To get data from API, we use JavaScript fetch API or access.
+[18:29:16] Remote: First I'll send request to API endpoint, then the receive the response, convert it into JSON and stores the data and share the variable. Finally I display the web page using the components.
+[18:29:38] Remote: First I use a semantic.
+[18:29:44] Remote: HTML elements like header, navigation and button.
+[18:29:44] Remote: uh.
+[18:29:52] Remote: The second I use an alternative text to the image and the
+[18:30:00] Remote: 3rd, I will use a website navigation by using keyboard, provide proper label for input fields.
+[18:30:03] Remote: Put color contrast.
+[18:30:37] Remote: State management is a process of managing data that changes over time in a front-end application. When the state changes, the UI should automatically update to show the latest information.
+[18:30:46] Remote: Is important because it keeps data organized, makes components communicate properly, and ensures that UI displays correct information.
+[18:31:25] Remote: So website stress checks whether all features works correctly and whether the application behave expected.
+For manually I checks every buttons, links work, text, forms and valid input inputs.
+Then automated we use tools like...
+[18:31:34] Remote: Just to test the individual functions and components, and Playwright to test the complete user interaction in the browser.

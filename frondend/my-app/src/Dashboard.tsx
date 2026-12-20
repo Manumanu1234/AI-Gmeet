@@ -902,16 +902,32 @@ function ShortlistedSection({ jobs }: { jobs: JobPost[] }) {
                 <div className="shortlisted-overall-review-content">
                   {selectedApplicant.interviewReview ? (
                     <>
-                      <p><strong>Interview summary:</strong> {selectedApplicant.interviewReview.interview_summary}</p>
-                      <p>{selectedApplicant.interviewReview.overall_review}</p>
-                      <p><strong>Communication:</strong> {selectedApplicant.interviewReview.communication_review}</p>
+                      <section className="interview-review-summary">
+                        <span>INTERVIEW SUMMARY</span>
+                        <p>{selectedApplicant.interviewReview.interview_summary}</p>
+                      </section>
+                      <section className="interview-review-assessment">
+                        <h3>Overall review</h3>
+                        <p>{selectedApplicant.interviewReview.overall_review?.trim() || "No overall review text is available for this saved interview review."}</p>
+                        <p><strong>Communication</strong>{selectedApplicant.interviewReview.communication_review}</p>
+                      </section>
                       <div className="shortlisted-review-signals">
-                        <div><strong>Score breakdown</strong><ul>
-                          <li>Technical: {selectedApplicant.interviewReview.technical_score}/100</li>
-                          <li>Communication: {selectedApplicant.interviewReview.communication_score}/100</li>
-                          <li>Problem solving: {selectedApplicant.interviewReview.problem_solving_score}/100</li>
-                          <li>Role alignment: {selectedApplicant.interviewReview.role_alignment_score}/100</li>
-                        </ul></div>
+                        <section className="interview-review-scores">
+                          <h3>Score breakdown</h3>
+                          {([
+                            ["Technical", selectedApplicant.interviewReview.technical_score],
+                            ["Communication", selectedApplicant.interviewReview.communication_score],
+                            ["Problem solving", selectedApplicant.interviewReview.problem_solving_score],
+                            ["Role alignment", selectedApplicant.interviewReview.role_alignment_score],
+                          ] as const).map(([label, score]) => (
+                            <div className="interview-review-score" key={label}>
+                              <div><span>{label}</span><strong>{score}/100</strong></div>
+                              <div className="interview-review-score-track" aria-hidden="true">
+                                <span style={{ width: `${score}%` }} />
+                              </div>
+                            </div>
+                          ))}
+                        </section>
                         {selectedApplicant.interviewReview.strengths.length > 0 && <div><strong>Strengths</strong><ul>{selectedApplicant.interviewReview.strengths.map((item) => <li key={item}>{item}</li>)}</ul></div>}
                         {selectedApplicant.interviewReview.areas_for_improvement.length > 0 && <div><strong>Development areas</strong><ul>{selectedApplicant.interviewReview.areas_for_improvement.map((item) => <li key={item}>{item}</li>)}</ul></div>}
                         {selectedApplicant.interviewReview.evidence.length > 0 && <div><strong>Interview evidence</strong><ul>{selectedApplicant.interviewReview.evidence.map((item) => <li key={item}>{item}</li>)}</ul></div>}
