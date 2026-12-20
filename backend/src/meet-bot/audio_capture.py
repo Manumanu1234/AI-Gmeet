@@ -9,6 +9,7 @@ from config import (
     MIN_SEGMENT_MS,
     PREROLL_FRAMES,
     SAMPLE_RATE,
+    SPEECH_START_FRAMES,
     SILENCE_END_MS,
     SINK_NAME,
     SPEECH_RMS_THRESHOLD,
@@ -26,7 +27,13 @@ class AudioCapture:
         except FileNotFoundError:
             return 127, "", f"{args[0]} not found"
 
-        out, err = await proc.communicate()
+        try:
+            out, err = await proc.communicate()
+        except asyncio.CancelledError:
+            if proc.returncode is None:
+                proc.terminate()
+            await proc.communicate()
+            raise
         return (
             proc.returncode,
             out.decode(errors="replace").strip(),
@@ -139,24 +146,30 @@ class AudioCapture:
             stderr=asyncio.subprocess.DEVNULL,
         )
 
-        queue = asyncio.Queue()
+        queue: asyncio.Queue[tuple[bytes, int]] = asyncio.Queue()
         worker = asyncio.create_task(ai_module.transcription_worker(queue))
         frame_bytes = SAMPLE_RATE * FRAME_MS // 1000 * 2
         max_silent_frames = SILENCE_END_MS // FRAME_MS
         min_bytes = SAMPLE_RATE * MIN_SEGMENT_MS // 1000 * 2
         max_bytes = SAMPLE_RATE * MAX_SEGMENT_SECONDS * 2
         preroll = collections.deque(maxlen=PREROLL_FRAMES)
+        pending_speech = collections.deque(maxlen=SPEECH_START_FRAMES)
         segment = bytearray()
         in_speech = False
         silent_frames = 0
+        speech_bytes = 0
+        segment_generation = 0
 
         def finish_segment():
-            nonlocal segment, in_speech, silent_frames
-            if len(segment) >= min_bytes:
-                queue.put_nowait(bytes(segment))
+            nonlocal segment, in_speech, silent_frames, speech_bytes
+            if speech_bytes >= min_bytes:
+                queue.put_nowait((bytes(segment), segment_generation))
+            elif ai_module.transcript_callback is not None:
+                ai_module.transcript_callback("", segment_generation)
             segment = bytearray()
             in_speech = False
             silent_frames = 0
+            speech_bytes = 0
 
         try:
             while True:
@@ -166,18 +179,33 @@ class AudioCapture:
 
                 if rms >= SPEECH_RMS_THRESHOLD:
                     if not in_speech:
-                        in_speech = True
-                        for old in preroll:
-                            segment += old
-                        preroll.clear()
-                    segment += frame
-                    silent_frames = 0
+                        pending_speech.append(frame)
+                        if len(pending_speech) == pending_speech.maxlen:
+                            in_speech = True
+                            for old_frame in preroll:
+                                segment.extend(old_frame)
+                            for speech_frame in pending_speech:
+                                segment.extend(speech_frame)
+                            speech_bytes = sum(len(speech_frame) for speech_frame in pending_speech)
+                            pending_speech.clear()
+                            preroll.clear()
+                            if ai_module.speech_started_callback is not None:
+                                segment_generation = ai_module.speech_started_callback()
+                            else:
+                                segment_generation = 0
+                    else:
+                        segment += frame
+                        speech_bytes += len(frame)
+                    if in_speech:
+                        silent_frames = 0
                 elif in_speech:
                     segment += frame
                     silent_frames += 1
                     if silent_frames >= max_silent_frames:
                         finish_segment()
                 else:
+                    preroll.extend(pending_speech)
+                    pending_speech.clear()
                     preroll.append(frame)
 
                 if in_speech and len(segment) >= max_bytes:

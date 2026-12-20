@@ -73,6 +73,9 @@ class ApplicationResponse(BaseModel):
     role_match_strengths: list[str] | None
     role_match_gaps: list[str] | None
     github_analysis: dict | None
+    interview_event_id: int | None = None
+    interview_review_status: str | None = None
+    interview_review: dict | None = None
     status: str
     applied_at: datetime
 

@@ -150,6 +150,25 @@ class MeetPage:
             ).count()
         )
 
+    async def leave_call(self) -> bool:
+        leave_button = self.page.get_by_role(
+            "button",
+            name=IN_CALL_BUTTON,
+        ).first
+        try:
+            if not await leave_button.count():
+                return False
+            await leave_button.click(timeout=3_000)
+        except Exception as error:
+            print(f"Could not click the Meet leave button: {error}")
+            return False
+
+        for _ in range(10):
+            if not await self.is_in_call():
+                return True
+            await self.page.wait_for_timeout(300)
+        return not await self.is_in_call()
+
     async def enable_captions(self) -> bool:
         await self.page.mouse.move(600, 600)
         await self.page.wait_for_timeout(300)

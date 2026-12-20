@@ -2,6 +2,7 @@ import asyncio
 import os
 import tempfile
 import wave
+from collections.abc import Callable
 
 from dotenv import load_dotenv
 
@@ -14,6 +15,8 @@ load_dotenv()
 class AiModule:
     def __init__(self):
         self.client = None
+        self.transcript_callback: Callable[[str, int], None] | None = None
+        self.speech_started_callback: Callable[[], int] | None = None
 
     def create_sarvam_client(self):
         api_key = os.environ.get("SARVAM_API_KEY")
@@ -60,7 +63,8 @@ class AiModule:
         caption_capture = CaptionCapture()
 
         while True:
-            audio_bytes = await queue.get()
+            audio_bytes, generation = await queue.get()
+            text = ""
             try:
                 text = await loop.run_in_executor(
                     None,
@@ -72,4 +76,6 @@ class AiModule:
             except Exception as error:
                 print(f"Sarvam transcription error: {error}")
             finally:
+                if self.transcript_callback is not None:
+                    self.transcript_callback(text, generation)
                 queue.task_done()

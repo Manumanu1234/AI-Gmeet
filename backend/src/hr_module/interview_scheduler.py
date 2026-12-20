@@ -13,7 +13,12 @@ from src.db.dbschema import Event, JobApplication
 
 logger = logging.getLogger(__name__)
 scheduler = AsyncIOScheduler(timezone="UTC")
-MEET_BOT_LAUNCHER = Path(__file__).resolve().parents[1] / "meet-bot" / "chrome_launching.py"
+INTERVIEW_LAUNCHER = (
+    Path(__file__).resolve().parents[1]
+    / "ai_module"
+    / "langgraph_agent"
+    / "merge_pipeline.py"
+)
 _running_processes: dict[int, asyncio.subprocess.Process] = {}
 _monitor_tasks: set[asyncio.Task] = set()
 
@@ -102,7 +107,8 @@ async def trigger_interview(event_id: int, meet_link: str) -> asyncio.subprocess
 
     process = await asyncio.create_subprocess_exec(
         sys.executable,
-        str(MEET_BOT_LAUNCHER),
+        str(INTERVIEW_LAUNCHER),
+        str(event_id),
         env={**os.environ, "MEET_URL": meet_link},
     )
     if not await asyncio.to_thread(_set_event_status, event_id, "in_progress"):

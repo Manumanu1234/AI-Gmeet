@@ -20,7 +20,7 @@ from src.ai_module.resume_handling import ResumeHandling
 from src.ai_module.before_interview import create_interview_plan
 from src.auth_module.auth_service import AuthService
 from src.auth_module.google_mail import send_gmail_email
-from src.db import CompanyProfile, Event, JobApplication, JobPost
+from src.db import AfterInterview, CompanyProfile, Event, JobApplication, JobPost
 from src.db.dbengine import get_db
 from src.hr_module.pydanticmodels import (
     ApplicationResponse,
@@ -209,7 +209,37 @@ def list_applications(
 ):
     owner = auth_service.get_current_user(request)
     _owned_job(db, job_id, owner.id)
-    return db.query(JobApplication).filter(JobApplication.job_post_id == job_id).order_by(JobApplication.applied_at.desc()).all()
+    applications = db.query(JobApplication).filter(
+        JobApplication.job_post_id == job_id,
+    ).order_by(JobApplication.applied_at.desc()).all()
+    review_rows = db.query(
+        Event.application_id,
+        Event.id,
+        AfterInterview.status,
+        AfterInterview.review,
+    ).join(
+        AfterInterview,
+        AfterInterview.event_id == Event.id,
+    ).filter(
+        Event.job_post_id == job_id,
+    ).order_by(
+        Event.starts_at.desc(),
+        Event.id.desc(),
+    ).all()
+    reviews_by_application = {}
+    for application_id, event_id, review_status, review in review_rows:
+        reviews_by_application.setdefault(application_id, {
+            "interview_event_id": event_id,
+            "interview_review_status": review_status,
+            "interview_review": review,
+        })
+
+    responses = []
+    for application in applications:
+        response = ApplicationResponse.model_validate(application).model_dump()
+        response.update(reviews_by_application.get(application.id, {}))
+        responses.append(response)
+    return responses
 
 
 @router.patch("/applications/{application_id}/status", response_model=ApplicationResponse)

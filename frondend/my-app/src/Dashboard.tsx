@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import {
   ArrowRight,
   AudioLines,
@@ -82,8 +82,25 @@ type Applicant = {
   roleMatchStrengths: string[]
   roleMatchGaps: string[]
   githubAnalysis: GitHubAnalysis | null
+  interviewEventId: number | null
+  interviewReviewStatus: string | null
+  interviewReview: AfterInterviewReview | null
   appliedAt: string
   status: string
+}
+
+type AfterInterviewReview = {
+  overall_score: number
+  technical_score: number
+  communication_score: number
+  problem_solving_score: number
+  role_alignment_score: number
+  recommendation: string
+  overall_review: string
+  communication_review: string
+  strengths: string[]
+  areas_for_improvement: string[]
+  evidence: string[]
 }
 
 type JobPost = {
@@ -128,6 +145,9 @@ type ApiApplication = {
   role_match_strengths?: string[] | null
   role_match_gaps?: string[] | null
   github_analysis?: GitHubAnalysis | null
+  interview_event_id?: number | null
+  interview_review_status?: string | null
+  interview_review?: AfterInterviewReview | null
   applied_at: string
   status: string
 }
@@ -180,7 +200,7 @@ export function Dashboard({ profileName, onSignOut }: DashboardProps) {
   const [jobs, setJobs] = useState<JobPost[]>([])
   const [createJobOpen, setCreateJobOpen] = useState(false)
 
-  async function loadJobs() {
+  const loadJobs = useCallback(async () => {
     const response = await fetch(`${API_BASE_URL}/hr/jobs`, { credentials: "include" })
     if (!response.ok) throw new Error("Could not load job posts")
     const apiJobs = await response.json() as ApiJob[]
@@ -214,17 +234,32 @@ export function Dashboard({ profileName, onSignOut }: DashboardProps) {
           roleMatchStrengths: application.role_match_strengths || [],
           roleMatchGaps: application.role_match_gaps || [],
           githubAnalysis: application.github_analysis || null,
+          interviewEventId: application.interview_event_id ?? null,
+          interviewReviewStatus: application.interview_review_status ?? null,
+          interviewReview: application.interview_review ?? null,
           appliedAt: application.applied_at,
           status: application.status,
         })),
       }
     }))
     setJobs(loadedJobs)
-  }
+  }, [])
 
   useEffect(() => {
-    void loadJobs()
-  }, [])
+    void loadJobs().catch((error: unknown) => {
+      console.error("Could not load dashboard jobs", error)
+    })
+  }, [loadJobs])
+
+  useEffect(() => {
+    if (activeSection !== "Shortlisted") return
+    const refresh = window.setInterval(() => {
+      void loadJobs().catch((error: unknown) => {
+        console.error("Could not refresh shortlisted candidates", error)
+      })
+    }, 15_000)
+    return () => window.clearInterval(refresh)
+  }, [activeSection, loadJobs])
 
   async function saveJobs(nextJobs: JobPost[]) {
     setJobs(nextJobs)
@@ -858,8 +893,36 @@ function ShortlistedSection({ jobs }: { jobs: JobPost[] }) {
                 </div>
               </details>
               <details className="shortlisted-overall-review">
-                <summary><strong>Overall review</strong><ChevronDown aria-hidden="true" size={15} /></summary>
-                <div className="shortlisted-overall-review-content"><p>No overall review is available yet.</p></div>
+                <summary>
+                  <strong>Overall review</strong>
+                  {selectedApplicant.interviewReview && <span>{selectedApplicant.interviewReview.recommendation} · {selectedApplicant.interviewReview.overall_score}/100</span>}
+                  <ChevronDown aria-hidden="true" size={15} />
+                </summary>
+                <div className="shortlisted-overall-review-content">
+                  {selectedApplicant.interviewReview ? (
+                    <>
+                      <p>{selectedApplicant.interviewReview.overall_review}</p>
+                      <p><strong>Communication:</strong> {selectedApplicant.interviewReview.communication_review}</p>
+                      <div className="shortlisted-review-signals">
+                        <div><strong>Score breakdown</strong><ul>
+                          <li>Technical: {selectedApplicant.interviewReview.technical_score}/100</li>
+                          <li>Communication: {selectedApplicant.interviewReview.communication_score}/100</li>
+                          <li>Problem solving: {selectedApplicant.interviewReview.problem_solving_score}/100</li>
+                          <li>Role alignment: {selectedApplicant.interviewReview.role_alignment_score}/100</li>
+                        </ul></div>
+                        {selectedApplicant.interviewReview.strengths.length > 0 && <div><strong>Strengths</strong><ul>{selectedApplicant.interviewReview.strengths.map((item) => <li key={item}>{item}</li>)}</ul></div>}
+                        {selectedApplicant.interviewReview.areas_for_improvement.length > 0 && <div><strong>Development areas</strong><ul>{selectedApplicant.interviewReview.areas_for_improvement.map((item) => <li key={item}>{item}</li>)}</ul></div>}
+                        {selectedApplicant.interviewReview.evidence.length > 0 && <div><strong>Interview evidence</strong><ul>{selectedApplicant.interviewReview.evidence.map((item) => <li key={item}>{item}</li>)}</ul></div>}
+                      </div>
+                    </>
+                  ) : <p>
+                    {selectedApplicant.interviewReviewStatus === "generating"
+                      ? "The interview review is being generated."
+                      : selectedApplicant.interviewReviewStatus === "failed"
+                        ? "The interview review could not be generated."
+                        : "No overall review is available yet. It will appear after the interview is complete."}
+                  </p>}
+                </div>
               </details>
             </CardContent>
           </Card>}

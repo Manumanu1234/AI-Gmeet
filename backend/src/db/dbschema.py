@@ -86,6 +86,19 @@ class InterviewPlan(Base):
     updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
 
 
+class AfterInterview(Base):
+    __tablename__ = "after_interview_table"
+
+    id = Column(Integer, primary_key=True, index=True)
+    event_id = Column(Integer, ForeignKey("events.id", ondelete="CASCADE"), nullable=False, unique=True, index=True)
+    status = Column(String(30), nullable=False, default="pending", server_default="pending")
+    interview_data = Column(JSON, nullable=False, default=dict)
+    review = Column(JSON, nullable=True)
+    error = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+
 class CompanyProfile(Base):
     __tablename__ = "company_profiles"
 
@@ -97,4 +110,3 @@ class CompanyProfile(Base):
     company_logo_url = Column(String(2048), nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
-

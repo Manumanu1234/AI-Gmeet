@@ -31,11 +31,15 @@ from meet_page import (
 
 
 class MeetBot:
-    def __init__(self):
+    def __init__(self, meet_url=None, enable_speak_loop=True):
+        self.meet_url = meet_url or MEET_URL
+        self.enable_speak_loop = enable_speak_loop
+        self.joined_event = asyncio.Event()
         self.chrome = ChromeManager(CDP_PORT)
         self.ai = AiModule()
         self.audio = AudioCapture()
-        self.tts = TtsVoice(self.audio.run_cmd)
+        self.tts = TtsVoice(self.audio.run_cmd, lambda: self.ai.client)
+        self.ai.speech_started_callback = self.tts.interrupt
         self.captions = CaptionCapture()
         self.chrome_process = None
         self.browser = None
@@ -59,8 +63,16 @@ class MeetBot:
                     print("Meeting ended or you were removed.")
                     return
 
+    async def leave_meeting(self) -> bool:
+        if self.meet_page is None:
+            return False
+        left = await self.meet_page.leave_call()
+        if left:
+            print("Left Google Meet.")
+        return left
+
     async def join(self) -> int:
-        if "your-meeting-code" in MEET_URL:
+        if "your-meeting-code" in self.meet_url:
             raise ValueError("Set your Google Meet URL.")
 
         exit_code = 0
@@ -106,7 +118,7 @@ class MeetBot:
 
                 print("[6] Opening Google Meet...")
                 await self.page.goto(
-                    MEET_URL,
+                    self.meet_url,
                     wait_until="domcontentloaded",
                     timeout=PAGE_LOAD_TIMEOUT_MS,
                 )
@@ -159,6 +171,7 @@ class MeetBot:
                     )
                     if state == "joined":
                         print("Meeting joined successfully!")
+                        self.joined_event.set()
                         break
                     if state == "waiting":
                         failures = 0
@@ -179,7 +192,7 @@ class MeetBot:
                     asyncio.create_task(self.audio.capture(self.ai)),
                     asyncio.create_task(self.watch_call()),
                 ]
-                if USE_VIRTUAL_MIC:
+                if USE_VIRTUAL_MIC and self.enable_speak_loop:
                     self.tasks.append(
                         asyncio.create_task(self.tts.speak_loop(self.page))
                     )
@@ -193,13 +206,16 @@ class MeetBot:
                         )
                     )
 
-                done, _ = await asyncio.wait(
-                    self.tasks,
-                    return_when=asyncio.FIRST_COMPLETED,
-                )
-                for task in done:
-                    if task.exception():
-                        raise task.exception()
+                try:
+                    done, _ = await asyncio.wait(
+                        self.tasks,
+                        return_when=asyncio.FIRST_COMPLETED,
+                    )
+                    for task in done:
+                        if task.exception():
+                            raise task.exception()
+                finally:
+                    await self.leave_meeting()
 
         except KeyboardInterrupt:
             print("\nAutomation stopped.")

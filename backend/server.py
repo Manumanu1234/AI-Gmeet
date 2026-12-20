@@ -11,12 +11,15 @@ load_dotenv()
 from src.auth_module.auth_router import router as auth_router
 from src.ai_module.ai_router import router as ai_router
 from src.auth_module.auth_service import get_secret_key
+from src.db import AfterInterview
+from src.db.dbengine import engine
 from src.hr_module.hr_router import router as hr_router
 from src.hr_module.interview_scheduler import start_interview_scheduler, stop_interview_scheduler
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    AfterInterview.__table__.create(bind=engine, checkfirst=True)
     start_interview_scheduler()
     try:
         yield
