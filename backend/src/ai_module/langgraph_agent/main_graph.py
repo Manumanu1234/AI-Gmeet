@@ -493,9 +493,14 @@ def route_after_persist(state: InterviewState) -> str:
 
 
 def greet_and_confirm_start(state: InterviewState) -> dict:
+	name = (state.get("personal_details", {}).get("full_name") or
+		state.get("personal_details", {}).get("name") or "").strip()
+	greeting = f"Welcome, {name}. I'm glad you're here. Are you ready to start the interview?" if name else (
+		"Welcome. I'm glad you're here. Are you ready to start the interview?"
+	)
 	return {
-		"agent_response": "Welcome. I'm glad you're here. Are you ready to start the interview?",
-		"messages": [AIMessage(content="Welcome. I'm glad you're here. Are you ready to start the interview?")],
+		"agent_response": greeting,
+		"messages": [AIMessage(content=greeting)],
 	}
 
 

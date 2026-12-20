@@ -96,6 +96,7 @@ type AfterInterviewReview = {
   problem_solving_score: number
   role_alignment_score: number
   recommendation: string
+  interview_summary: string
   overall_review: string
   communication_review: string
   strengths: string[]
@@ -901,6 +902,7 @@ function ShortlistedSection({ jobs }: { jobs: JobPost[] }) {
                 <div className="shortlisted-overall-review-content">
                   {selectedApplicant.interviewReview ? (
                     <>
+                      <p><strong>Interview summary:</strong> {selectedApplicant.interviewReview.interview_summary}</p>
                       <p>{selectedApplicant.interviewReview.overall_review}</p>
                       <p><strong>Communication:</strong> {selectedApplicant.interviewReview.communication_review}</p>
                       <div className="shortlisted-review-signals">

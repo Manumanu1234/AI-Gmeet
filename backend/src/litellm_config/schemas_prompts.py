@@ -81,7 +81,7 @@ class InterviewQuestion(BaseModel):
 class InterviewQuestionSet(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    questions: list[InterviewQuestion] = Field(min_length=5, max_length=10)
+    questions: list[InterviewQuestion] = Field(min_length=5, max_length=5)
     resume_summary: str | None = Field(description="Factual resume summary, or null when no resume text is available.")
     personal_details: ResumePersonalDetails
 

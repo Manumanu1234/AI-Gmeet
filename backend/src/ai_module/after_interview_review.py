@@ -23,6 +23,7 @@ class AfterInterviewReview(BaseModel):
     problem_solving_score: int = Field(ge=0, le=100)
     role_alignment_score: int = Field(ge=0, le=100)
     recommendation: Literal["Strongly recommend", "Recommend", "Consider", "Do not recommend"]
+    interview_summary: str = Field(min_length=1)
     overall_review: str = Field(min_length=1)
     communication_review: str = Field(min_length=1)
     strengths: list[str]
@@ -93,7 +94,9 @@ async def generate_and_save_review(event_id: int, final_state: dict) -> dict:
                     "from 0 to 100 and cite concrete evidence in concise bullets. Evaluate technical "
                     "skill, problem solving, communication, and role alignment. The overall score should "
                     "reflect the interview evidence rather than resume claims alone. For incomplete "
-                    "interviews, explicitly account for limited evidence and avoid overconfident ratings."
+                    "interviews, explicitly account for limited evidence and avoid overconfident ratings. "
+                    "Include a concise interview_summary describing the topics discussed and the "
+                    "candidate's responses, without adding facts that are not in the supplied evidence."
                 ),
                 user_text=json.dumps(interview_data, ensure_ascii=True),
                 schema=AfterInterviewReview,
